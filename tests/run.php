@@ -58,6 +58,7 @@ try {
         'browser/model.js',
         'browser/repository.js',
         'browser/ui.js',
+        'browser/overlay.js',
         'LICENSE',
         'flz-shared.lock.json',
     ] as $required) {
@@ -76,6 +77,7 @@ try {
         'browser/model.js',
         'browser/repository.js',
         'browser/ui.js',
+        'browser/overlay.js',
     ])));
     if (!str_contains($browserSource, 'window.OCA.FlzUrlaub.Shared')) {
         throw new RuntimeException('Der Browser-Namespace ist nicht app-spezifisch isoliert.');
@@ -159,7 +161,7 @@ try {
     if ($browserOnlyFiles !== bundleFiles($browserOnlySecond)) {
         throw new RuntimeException('Zwei reine Browser-Builds derselben Eingabe sind nicht bytegleich.');
     }
-    foreach (['api-client.js', 'model.js', 'repository.js', 'ui.js', 'LICENSE', 'flz-shared.lock.json'] as $required) {
+    foreach (['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js', 'LICENSE', 'flz-shared.lock.json'] as $required) {
         if (!array_key_exists($required, $browserOnlyFiles)) {
             throw new RuntimeException('Datei im reinen Browser-Build fehlt: ' . $required);
         }

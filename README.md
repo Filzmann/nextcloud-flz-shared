@@ -9,7 +9,7 @@ und wird nicht als gemeinsame Laufzeit installiert.
 - `packages/php-runtime`: Composer-Paket `filzmann/shared-runtime` mit
   `ApiResponder`, `ModelApiTrait` und `AppLogger`.
 - `packages/browser`: Browser-Paket `@filzmann/shared-browser` mit
-  `ApiClient`, `Model`, `Repository` und kleinen UI-Primitives.
+  `ApiClient`, `Model`, `Repository`, kleinen UI-Primitives und der Overlay-/Admin-Access-Komponente.
 
 Die Paketquellen verwenden neutrale Namespaces. Der reproduzierbare Build
 erzeugt je Consumer eine app-spezifisch isolierte Laufzeitkopie, beispielsweise
@@ -55,6 +55,7 @@ node --check packages/browser/src/api-client.js
 node --check packages/browser/src/model.js
 node --check packages/browser/src/repository.js
 node --check packages/browser/src/ui.js
+node --check packages/browser/src/overlay.js
 ```
 
 Der fokussierte Test beweist deterministische Ausgabe, isolierte PHP- und

@@ -176,7 +176,7 @@ function writeFile(string $path, string $content): void {
 
 function writeBrowserBundle(string $browserPackage, string $browserTarget, string $appNamespace): void
 {
-    foreach (['api-client.js', 'model.js', 'repository.js', 'ui.js'] as $file) {
+    foreach (['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js'] as $file) {
         $source = readRequired($browserPackage . '/src/' . $file);
         writeFile($browserTarget . '/' . $file, str_replace('__APP_NAMESPACE__', $appNamespace, $source));
     }

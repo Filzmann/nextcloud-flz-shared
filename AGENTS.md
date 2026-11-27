@@ -34,6 +34,7 @@ node --check packages/browser/src/api-client.js
 node --check packages/browser/src/model.js
 node --check packages/browser/src/repository.js
 node --check packages/browser/src/ui.js
+node --check packages/browser/src/overlay.js
 git diff --check
 git status --short
 ```

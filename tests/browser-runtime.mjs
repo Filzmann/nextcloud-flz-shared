@@ -30,19 +30,56 @@ window.OC = {
     requestToken: 'synthetic-token',
 };
 
+const makeElement = (id = '') => ({
+    id,
+    children: [],
+    dataset: {},
+    attributes: {},
+    listeners: {},
+    hidden: false,
+    disabled: false,
+    focused: false,
+    textContent: '',
+    className: '',
+    append(...nodes) { this.children.push(...nodes); },
+    appendChild(node) { this.children.push(node); },
+    replaceChildren() { this.children = []; },
+    addEventListener(type, callback) { (this.listeners[type] = this.listeners[type] || []).push(callback); },
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    getAttribute(name) { return name in this.attributes ? this.attributes[name] : null; },
+    focus() { this.focused = true; },
+    closest() { return this._closest ?? null; },
+});
+const elements = { notice: noticeElement };
+const appendedStyles = [];
+const docListeners = {};
+const document = {
+    getElementById: id => elements[id] ?? null,
+    createElement: () => makeElement(),
+    querySelectorAll: () => [],
+    addEventListener: (type, callback) => { (docListeners[type] = docListeners[type] || []).push(callback); },
+    head: { appendChild(node) { appendedStyles.push(node); } },
+};
+class FakeFormData {
+    constructor(form) { this.form = form; }
+    get(name) { return this.form._fields?.[name] ?? null; }
+}
+
 const context = vm.createContext({
-    document: {
-        getElementById: id => id === 'notice' ? noticeElement : null,
-    },
+    document,
     encodeURIComponent,
     Error,
+    Intl,
+    Date,
     JSON,
+    Number,
     OC: window.OC,
     String,
+    FormData: FakeFormData,
     window,
 });
 
-for (const file of ['api-client.js', 'model.js', 'repository.js', 'ui.js']) {
+for (const file of ['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js']) {
     const source = readFileSync(resolve(browserRoot, file), 'utf8');
     vm.runInContext(source, context, { filename: file });
 }
@@ -50,6 +87,9 @@ for (const file of ['api-client.js', 'model.js', 'repository.js', 'ui.js']) {
 const shared = window.OCA?.[appNamespace]?.Shared;
 if (!shared?.api?.ApiClient || !shared?.models?.Model || !shared?.repositories?.Repository || !shared?.ui?.Notice) {
     throw new Error('Das isolierte Browser-Bundle stellt nicht alle Kategorie-A-Primitives bereit.');
+}
+if (!shared?.ui?.Overlay || !shared?.ui?.AdminAccessOverlay) {
+    throw new Error('Das isolierte Browser-Bundle stellt keine Overlay-/Admin-Access-Komponente bereit.');
 }
 if ('LocalBase' in window) {
     throw new Error('Das Browser-Bundle erzeugt weiterhin ein window.LocalBase-Global.');
@@ -72,6 +112,68 @@ const notice = new shared.ui.Notice('notice', {
 notice.success('Bereit');
 if (noticeElement.textContent !== 'Bereit' || noticeElement.hidden || noticeElement.className !== 'notice notice--success') {
     throw new Error('Die gebündelte Notice bewahrt den sichtbaren Erfolgszustand nicht.');
+}
+
+// Generisches Overlay: Styles-Injektion, Öffnen per Trigger, Escape, Fokus.
+elements['ov'] = makeElement('ov');
+elements['ov'].hidden = true;
+elements['trig'] = makeElement('trig');
+elements['close'] = makeElement('close');
+let opened = 0;
+const overlay = new shared.ui.Overlay({ overlayId: 'ov', triggerId: 'trig', closeId: 'close', onOpen: () => { opened += 1; } });
+if (appendedStyles.length !== 1 || !appendedStyles[0].textContent.includes('.flz-shared-overlay')) {
+    throw new Error('Die Overlay-Styles werden nicht genau einmal injiziert.');
+}
+await elements['trig'].listeners.click[0]({ target: elements['trig'] });
+if (elements['ov'].hidden !== false || elements['trig'].getAttribute('aria-expanded') !== 'true' || !elements['close'].focused || opened !== 1) {
+    throw new Error('Das Overlay öffnet nicht korrekt.');
+}
+await docListeners.keydown[0]({ key: 'Escape' });
+if (elements['ov'].hidden !== true || elements['trig'].getAttribute('aria-expanded') !== 'false' || !elements['trig'].focused) {
+    throw new Error('Escape schließt das Overlay nicht korrekt.');
+}
+
+// AdminAccessOverlay: Historie beim Öffnen laden, Erteilen, Widerrufen.
+const calls = [];
+const grant = { targetUid: 'admin1', grantedBy: 'dpo1', startsAt: '2020-01-01T00:00:00Z', endsAt: '2099-01-01T00:00:00Z', revokedAt: null };
+const adminApi = {
+    getState: async () => { calls.push(['GET']); return { history: [grant] }; },
+    activate: async (uid, minutes) => { calls.push(['POST', uid, minutes]); },
+    revoke: async (uid) => { calls.push(['DELETE', uid]); },
+};
+elements['aa-ov'] = makeElement('aa-ov');
+elements['aa-ov'].hidden = true;
+elements['aa-trig'] = makeElement('aa-trig');
+elements['aa-close'] = makeElement('aa-close');
+const form = makeElement('aa-form');
+form._fields = { enabled: 'on', targetUid: ' admin1 ', durationMinutes: '60' };
+form.elements = { enabled: { checked: true } };
+elements['aa-form'] = form;
+const history = makeElement('aa-history');
+elements['aa-history'] = history;
+const status = makeElement('aa-status');
+elements['aa-status'] = status;
+new shared.ui.AdminAccessOverlay({
+    overlayId: 'aa-ov', triggerId: 'aa-trig', closeId: 'aa-close',
+    formId: 'aa-form', historyId: 'aa-history', statusId: 'aa-status', api: adminApi,
+});
+if (calls.length !== 0) throw new Error('Vor dem Öffnen des Overlays wird nichts geladen.');
+await elements['aa-trig'].listeners.click[0]({ target: elements['aa-trig'] });
+if (JSON.stringify(calls) !== JSON.stringify([['GET']]) || history.children.length !== 1) {
+    throw new Error('Das Öffnen lädt die Freigabehistorie nicht genau einmal.');
+}
+const revokeButton = history.children[0].children[5].children[0];
+if (!revokeButton || revokeButton.textContent !== 'Widerrufen' || revokeButton.dataset.revokeUid !== 'admin1') {
+    throw new Error('Aktive Freigabe bietet keinen Widerrufen-Button.');
+}
+await form.listeners.submit[0]({ preventDefault() {} });
+revokeButton._closest = revokeButton;
+await history.listeners.click[0]({ target: revokeButton });
+if (JSON.stringify(calls) !== JSON.stringify([['GET'], ['POST', 'admin1', 60], ['GET'], ['DELETE', 'admin1'], ['GET']])) {
+    throw new Error('AdminAccessOverlay ruft die API nicht im erwarteten Vertrag auf.');
+}
+if (status.textContent !== 'Der Vollzugriff wurde widerrufen.' || status.getAttribute('role') !== 'status') {
+    throw new Error('AdminAccessOverlay bestätigt den Widerruf nicht verständlich.');
 }
 
 console.log('isolated browser runtime contract passed');
