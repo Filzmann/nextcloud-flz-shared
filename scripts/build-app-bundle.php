@@ -83,6 +83,7 @@ foreach ([
     'Controller/ApiResponder.php',
     'Model/ModelApiTrait.php',
     'Service/AppLogger.php',
+    'Service/DemoAccountProvisioningService.php',
 ] as $relative) {
     $source = readRequired($phpPackage . '/src/' . $relative);
     $source = str_replace('namespace Filzmann\\Shared\\', 'namespace ' . $prefix . '\\', $source);
