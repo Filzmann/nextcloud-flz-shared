@@ -14,7 +14,7 @@ $component = $options['component'] ?? 'all';
 if (!preg_match('/^[a-z][a-z0-9_]{1,63}$/', $appId)) {
     fail('Ungültige App-ID.');
 }
-if (!preg_match('/^[A-Z][A-Za-z0-9]{1,63}$/', $appNamespace)) {
+if ($component !== 'pdfjs' && !preg_match('/^[A-Z][A-Za-z0-9]{1,63}$/', $appNamespace)) {
     fail('Ungültiger App-Namespace.');
 }
 if ($target === '' || $target[0] !== '/') {
@@ -32,11 +32,11 @@ if ($explicitBrowserTarget !== '' && file_exists($explicitBrowserTarget)) {
 if ($composerBinary === '' || str_contains($composerBinary, "\0")) {
     fail('Das Composer-Binary ist ungültig.');
 }
-if (!in_array($component, ['all', 'browser'], true)) {
-    fail('Die Bundle-Komponente muss all oder browser sein.');
+if (!in_array($component, ['all', 'browser', 'pdfjs'], true)) {
+    fail('Die Bundle-Komponente muss all, browser oder pdfjs sein.');
 }
-if ($component === 'browser' && $explicitBrowserTarget !== '') {
-    fail('Der reine Browser-Build verwendet target direkt und akzeptiert kein separates Browser-Ziel.');
+if (in_array($component, ['browser', 'pdfjs'], true) && $explicitBrowserTarget !== '') {
+    fail('Dieser Build verwendet target direkt und akzeptiert kein separates Browser-Ziel.');
 }
 
 $browserPackage = $root . '/packages/browser';
@@ -64,6 +64,11 @@ if ($component === 'browser') {
     ];
     writeFile($target . '/flz-shared.lock.json', json_encode($lock, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
     echo 'Built isolated browser bundle for ' . $appId . "\n";
+    exit(0);
+}
+
+if ($component === 'pdfjs') {
+    buildPdfjsBundle($root . '/packages/pdfjs', $target, $appId);
     exit(0);
 }
 
@@ -139,6 +144,107 @@ $lock = [
 writeFile($target . '/flz-shared.lock.json', json_encode($lock, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
 
 echo 'Built isolated bundle for ' . $appId . "\n";
+
+function buildPdfjsBundle(string $pdfjsPackage, string $target, string $appId): void
+{
+    $manifest = readJson($pdfjsPackage . '/dist-manifest.json');
+    $packageManifest = readJson($pdfjsPackage . '/package.json');
+    $lockManifest = readJson($pdfjsPackage . '/package-lock.json');
+
+    $version = $manifest['version'] ?? null;
+    if (($manifest['schema'] ?? null) !== 1 || ($manifest['component'] ?? null) !== 'pdfjs'
+        || ($manifest['dist_root'] ?? null) !== 'dist' || !is_string($version) || $version === '') {
+        fail('Ungültiges PDF.js-Dist-Manifest.');
+    }
+    if (($manifest['purl'] ?? null) !== 'pkg:npm/pdfjs-dist@' . $version) {
+        fail('PDF.js-PURL ist nicht versionsgepinnt.');
+    }
+    if (($packageManifest['dependencies']['pdfjs-dist'] ?? null) !== $version) {
+        fail('package.json pinnt pdfjs-dist nicht exakt auf die Manifestversion.');
+    }
+    $locked = $lockManifest['packages']['node_modules/pdfjs-dist'] ?? null;
+    if (!is_array($locked) || ($locked['version'] ?? null) !== $version
+        || !is_string($locked['integrity'] ?? null) || !str_starts_with($locked['integrity'], 'sha512-')) {
+        fail('package-lock.json pinnt pdfjs-dist nicht mit sha512-Integrität.');
+    }
+
+    $dist = $pdfjsPackage . '/dist';
+    $expectedTree = $manifest['tree_sha256'] ?? null;
+    $expectedCount = $manifest['file_count'] ?? null;
+    if (!is_string($expectedTree) || !preg_match('/^[a-f0-9]{64}$/', $expectedTree)
+        || !is_int($expectedCount) || $expectedCount < 1) {
+        fail('PDF.js-Dist-Manifest enthält keinen gültigen Baumhash.');
+    }
+    if (treeDigest($dist) !== $expectedTree || countTreeFiles($dist) !== $expectedCount) {
+        fail('Die zentrale PDF.js-Quelle stimmt nicht mit dem gepinnten Dist-Manifest überein.');
+    }
+
+    if (!mkdir($target, 0775, true) && !is_dir($target)) {
+        fail('PDF.js-Bundle-Verzeichnis konnte nicht angelegt werden: ' . $target);
+    }
+    copyTree($dist, $target);
+    if (treeDigest($target) !== $expectedTree || countTreeFiles($target) !== $expectedCount) {
+        fail('Das erzeugte PDF.js-Bundle stimmt nicht mit dem gepinnten Dist-Manifest überein.');
+    }
+    echo 'Built pinned pdfjs vendor bundle for ' . $appId . ' (' . $manifest['purl'] . ", tree {$expectedTree})\n";
+}
+
+function copyTree(string $source, string $destination): void
+{
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::SELF_FIRST,
+    );
+    foreach ($iterator as $entry) {
+        $relative = substr($entry->getPathname(), strlen($source) + 1);
+        $targetPath = $destination . '/' . $relative;
+        if ($entry->isDir()) {
+            if (!is_dir($targetPath) && !mkdir($targetPath, 0775, true) && !is_dir($targetPath)) {
+                fail('PDF.js-Bundle-Verzeichnis konnte nicht angelegt werden: ' . $targetPath);
+            }
+        } elseif ($entry->isFile()) {
+            if (copy($entry->getPathname(), $targetPath) === false) {
+                fail('PDF.js-Bundle-Datei konnte nicht kopiert werden: ' . $relative);
+            }
+        } else {
+            fail('PDF.js-Quelle enthält keine reguläre Datei: ' . $relative);
+        }
+    }
+}
+
+/** @return list<string> */
+function treeFiles(string $directory): array
+{
+    $files = [];
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
+    );
+    foreach ($iterator as $file) {
+        if (!$file->isFile()) {
+            fail('Der Baum enthält keine reguläre Datei: ' . $file->getPathname());
+        }
+        $files[] = str_replace('\\', '/', substr($file->getPathname(), strlen($directory) + 1));
+    }
+    sort($files, SORT_STRING);
+    return $files;
+}
+
+function countTreeFiles(string $directory): int
+{
+    return count(treeFiles($directory));
+}
+
+function treeDigest(string $directory): string
+{
+    $hash = hash_init('sha256');
+    foreach (treeFiles($directory) as $file) {
+        hash_update($hash, $file . "\0");
+        if (!hash_update_file($hash, $directory . '/' . $file)) {
+            fail('Datei kann nicht gehasht werden: ' . $directory . '/' . $file);
+        }
+    }
+    return hash_final($hash);
+}
 
 /** @return array<string, string> */
 function parseOptions(array $arguments): array {

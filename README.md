@@ -10,6 +10,13 @@ und wird nicht als gemeinsame Laufzeit installiert.
   `ApiResponder`, `ModelApiTrait` und `AppLogger`.
 - `packages/browser`: Browser-Paket `@filzmann/shared-browser` mit
   `ApiClient`, `Model`, `Repository`, kleinen UI-Primitives und der Overlay-/Admin-Access-Komponente.
+- `packages/pdfjs`: zentrale gepinnte Quelle des Drittpakets
+  `pdfjs-dist@6.2.108` (Kategorie A nach ADR 0001). `dist/` enthält die
+  kuratierte Browser-Teilmenge, `dist-manifest.json` pinnt Baumhash und
+  Dateizahl, `package.json`/`package-lock.json` pinnen die npm-Version mit
+  sha512-Integrität. Consumer bündeln die Quelle app-lokal über
+  `--component=pdfjs` (siehe Build); die app-seitige Wahrheit bleibt das
+  jeweilige CycloneDX-Inventar der App.
 
 Die Paketquellen verwenden neutrale Namespaces. Der reproduzierbare Build
 erzeugt je Consumer eine app-spezifisch isolierte Laufzeitkopie, beispielsweise
@@ -44,6 +51,19 @@ php scripts/build-app-bundle.php \
   --app-id=flzcalendar \
   --app-namespace=FlzCalendar \
   --target=/absoluter/pfad/zur/app/js/shared
+```
+
+Das gepinnte Drittpaket pdf.js wird als Kategorie-A-Build-Abhängigkeit gebündelt.
+Der Build prüft die zentrale Quelle gegen `dist-manifest.json` (Baumhash und
+Dateizahl), kopiert sie byte-identisch in das Ziel und verweigert bestehende
+Ziele. App-Namespace und Browser-Global sind hier nicht nötig, weil die Assets
+als ES-Modul ohne globalen Namen geladen werden:
+
+```bash
+php scripts/build-app-bundle.php \
+  --component=pdfjs \
+  --app-id=brstunden \
+  --target=/absoluter/pfad/zur/app/js/vendor/pdfjs
 ```
 
 ## Prüfung

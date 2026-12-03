@@ -1,0 +1,10 @@
+{
+    "name": "@filzmann/vendor-pdfjs",
+    "version": "1.0.0",
+    "private": true,
+    "description": "Central pinned source of the pdfjs-dist browser bundle that FLZ apps bundle app-locally (ADR 0001 category A).",
+    "license": "Apache-2.0",
+    "dependencies": {
+        "pdfjs-dist": "6.2.108"
+    }
+}

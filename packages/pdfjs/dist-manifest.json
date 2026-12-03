@@ -1,0 +1,12 @@
+{
+    "schema": 1,
+    "component": "pdfjs",
+    "name": "pdfjs-dist",
+    "version": "6.2.108",
+    "purl": "pkg:npm/pdfjs-dist@6.2.108",
+    "license": "Apache-2.0",
+    "license_path": "LICENSE",
+    "dist_root": "dist",
+    "tree_sha256": "1cc5509c014455bf3888eeb413f44e99d2b7a724d0cce8c852b4758e7229a56b",
+    "file_count": 202
+}

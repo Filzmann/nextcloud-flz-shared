@@ -229,9 +229,103 @@ try {
         throw new RuntimeException("Der Browser-Laufzeitvertrag ist fehlgeschlagen: {$stdout}{$stderr}");
     }
 
+    // Kategorie-A-Drittpaket pdfjs-dist: zentrale gepinnte Quelle und deterministischer App-Build.
+    $pdfjsPackage = $root . '/packages/pdfjs';
+    $pdfjsManifest = json_decode((string)file_get_contents($pdfjsPackage . '/dist-manifest.json'), true, flags: JSON_THROW_ON_ERROR);
+    if (($pdfjsManifest['purl'] ?? null) !== 'pkg:npm/pdfjs-dist@6.2.108'
+        || ($pdfjsManifest['tree_sha256'] ?? null) !== '1cc5509c014455bf3888eeb413f44e99d2b7a724d0cce8c852b4758e7229a56b'
+        || ($pdfjsManifest['file_count'] ?? null) !== 202) {
+        throw new RuntimeException('Das zentrale PDF.js-Dist-Manifest ist nicht gepinnt.');
+    }
+    $pdfjsPackageJson = json_decode((string)file_get_contents($pdfjsPackage . '/package.json'), true, flags: JSON_THROW_ON_ERROR);
+    if (($pdfjsPackageJson['dependencies']['pdfjs-dist'] ?? null) !== '6.2.108') {
+        throw new RuntimeException('package.json pinnt pdfjs-dist nicht exakt auf 6.2.108.');
+    }
+    $pdfjsLock = json_decode((string)file_get_contents($pdfjsPackage . '/package-lock.json'), true, flags: JSON_THROW_ON_ERROR);
+    $pdfjsLocked = $pdfjsLock['packages']['node_modules/pdfjs-dist'] ?? null;
+    if (!is_array($pdfjsLocked) || ($pdfjsLocked['version'] ?? null) !== '6.2.108'
+        || !str_starts_with((string)($pdfjsLocked['integrity'] ?? ''), 'sha512-')) {
+        throw new RuntimeException('package-lock.json pinnt pdfjs-dist nicht mit sha512-Integrität.');
+    }
+
+    $pdfjsFirst = $temporaryRoot . '/pdfjs-first';
+    $pdfjsSecond = $temporaryRoot . '/pdfjs-second';
+    foreach ([$pdfjsFirst, $pdfjsSecond] as $pdfjsTarget) {
+        [$status, $stdout, $stderr] = runProcess([
+            PHP_BINARY,
+            $buildScript,
+            '--component=pdfjs',
+            '--app-id=brstunden',
+            '--target=' . $pdfjsTarget,
+        ], $root);
+        if ($status !== 0) {
+            throw new RuntimeException("Der PDF.js-Bundle-Build ist fehlgeschlagen: {$stdout}{$stderr}");
+        }
+    }
+    $pdfjsFiles = bundleFiles($pdfjsFirst);
+    if ($pdfjsFiles !== bundleFiles($pdfjsSecond)) {
+        throw new RuntimeException('Zwei PDF.js-Builds derselben Eingabe sind nicht bytegleich.');
+    }
+    if (count($pdfjsFiles) !== 202) {
+        throw new RuntimeException('Der PDF.js-Build enthält nicht die gepinnte Dateizahl.');
+    }
+    foreach (['LICENSE', 'VERSION', 'pdf.min.mjs', 'pdf.worker.min.mjs'] as $required) {
+        if (!array_key_exists($required, $pdfjsFiles)) {
+            throw new RuntimeException('Datei im PDF.js-Build fehlt: ' . $required);
+        }
+    }
+    if (treeDigestOf($pdfjsFirst) !== $pdfjsManifest['tree_sha256']) {
+        throw new RuntimeException('Der PDF.js-Build stimmt nicht mit dem gepinnten Baumhash überein.');
+    }
+    [$status, $stdout, $stderr] = runProcess([
+        PHP_BINARY,
+        $buildScript,
+        '--component=pdfjs',
+        '--app-id=brstunden',
+        '--target=' . $pdfjsFirst,
+    ], $root);
+    if ($status === 0 || !str_contains($stderr . $stdout, 'existiert bereits')) {
+        throw new RuntimeException('Ein bestehendes PDF.js-Bundle-Ziel wurde nicht abgelehnt.');
+    }
+
     echo "flz_shared package and isolated bundle tests passed\n";
 } finally {
     removeTree($temporaryRoot);
+}
+
+/** @return array{0: int, 1: string, 2: string} */
+function runProcess(array $command, string $workingDirectory): array
+{
+    $process = proc_open($command, [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, $workingDirectory);
+    if (!is_resource($process)) {
+        throw new RuntimeException('Der Prozess konnte nicht gestartet werden.');
+    }
+    fclose($pipes[0]);
+    $stdout = (string)stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    $stderr = (string)stream_get_contents($pipes[2]);
+    fclose($pipes[2]);
+    return [proc_close($process), $stdout, $stderr];
+}
+
+function treeDigestOf(string $directory): string
+{
+    $files = [];
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS)
+    );
+    foreach ($iterator as $file) {
+        if ($file->isFile()) {
+            $files[] = str_replace('\\', '/', substr($file->getPathname(), strlen($directory) + 1));
+        }
+    }
+    sort($files, SORT_STRING);
+    $hash = hash_init('sha256');
+    foreach ($files as $file) {
+        hash_update($hash, $file . "\0");
+        hash_update_file($hash, $directory . '/' . $file);
+    }
+    return hash_final($hash);
 }
 
 /** @return array<string, string> */
