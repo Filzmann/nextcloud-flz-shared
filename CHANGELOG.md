@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 - unreleased
+
+- Neues Modul `AdminAccess` im PHP-Runtime-Paket: app-lokaler, zeitlich
+  begrenzter Admin-Vollzugriff nach Parent-ADR 0004 als Kategorie-A-Vertrag
+  (`TemporaryAdminAccessService`, generischer `TemporaryAdminAccessController`,
+  `DbTemporaryAdminAccessRepository` mit injizierbarem Tabellennamen,
+  `TemporaryAdminAccessManagerPolicy` inkl. Standard-Gruppen-Policy,
+  Checker-/Manager-Interfaces, Denied-Exception). Die achtfach pro App
+  kopierte Implementierung wird dadurch abgelöst; HTTP-Vertrag und DB-Schema
+  der Consumer bleiben unverändert.
+- Bundle-Build kopiert `packages/php-runtime/src` rekursiv statt über eine
+  feste Dateiliste, damit neue Modul-Dateien automatisch gebündelt werden.
+- Provider-Tests für das AdminAccess-Modul ergänzt (`tests/admin-access-test.php`
+  mit Nextcloud-/PSR-Test-Stubs in `tests/php-stubs.php`).
+
 ## 0.1.0 - unreleased
 
 - Kategorie-A-Drittpaket `packages/pdfjs` aufgenommen: zentrale gepinnte

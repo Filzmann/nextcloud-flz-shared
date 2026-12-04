@@ -7,7 +7,10 @@ und wird nicht als gemeinsame Laufzeit installiert.
 ## Pakete
 
 - `packages/php-runtime`: Composer-Paket `filzmann/shared-runtime` mit
-  `ApiResponder`, `ModelApiTrait` und `AppLogger`.
+  `ApiResponder`, `ModelApiTrait`, `AppLogger`, den Provisioning-Services und
+  dem Modul `AdminAccess` (app-lokaler zeitlich begrenzter Admin-Vollzugriff
+  nach ADR 0004: Service, generischer Controller, DB-Repository mit
+  injizierbarem Tabellennamen, Manager-Policy).
 - `packages/browser`: Browser-Paket `@filzmann/shared-browser` mit
   `ApiClient`, `Model`, `Repository`, kleinen UI-Primitives und der Overlay-/Admin-Access-Komponente.
 - `packages/pdfjs`: zentrale gepinnte Quelle des Drittpakets

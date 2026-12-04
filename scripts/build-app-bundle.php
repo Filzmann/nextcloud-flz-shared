@@ -84,16 +84,25 @@ foreach ([$phpTarget . '/Controller', $phpTarget . '/Model', $phpTarget . '/Serv
 }
 
 $prefix = 'OCA\\' . $appNamespace . '\\Vendor\\Filzmann\\Shared';
-foreach ([
-    'Controller/ApiResponder.php',
-    'Model/ModelApiTrait.php',
-    'Service/AppLogger.php',
-    'Service/DemoAccountProvisioningService.php',
-    'Service/GroupProvisioningService.php',
-] as $relative) {
+$phpSourceIterator = new RecursiveIteratorIterator(
+    new RecursiveDirectoryIterator($phpPackage . '/src', FilesystemIterator::SKIP_DOTS)
+);
+$phpSources = [];
+foreach ($phpSourceIterator as $phpFile) {
+    if ($phpFile->isFile()) {
+        $phpSources[] = str_replace('\\', '/', substr($phpFile->getPathname(), strlen($phpPackage . '/src') + 1));
+    }
+}
+sort($phpSources, SORT_STRING);
+foreach ($phpSources as $relative) {
+    $destination = $phpTarget . '/' . $relative;
+    $parent = dirname($destination);
+    if (!is_dir($parent) && !mkdir($parent, 0775, true) && !is_dir($parent)) {
+        fail('Bundle-Verzeichnis konnte nicht angelegt werden: ' . $parent);
+    }
     $source = readRequired($phpPackage . '/src/' . $relative);
     $source = str_replace('namespace Filzmann\\Shared\\', 'namespace ' . $prefix . '\\', $source);
-    writeFile($phpTarget . '/' . $relative, $source);
+    writeFile($destination, $source);
 }
 
 $consumerComposer = [
