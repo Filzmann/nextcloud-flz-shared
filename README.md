@@ -79,13 +79,19 @@ Verbraucher des Browser-Pakets (app-lokales Bundle mit Lock unter
 `flzrecruitment`, `flzroom`, `flzurlaub`.
 
 Verbraucher des PHP-Runtime-Pakets (app-lokales Bundle mit Lock unter
-`vendor/flz-shared/flz-shared.lock.json`): `brstunden`, `brtop`,
-`flzcalendar`, `flzplaner`, `flzroom`, `flzurlaub`, `flzrecruitment`,
-`flzbqplanung`, `flz_data_protection`, `flz_permission_matrix`.
+`vendor/flz-shared/flz-shared.lock.json`): `brsprechstundenbuch`, `brstunden`,
+`brtop`, `flz_akut`, `flz_berichte`, `flz_dpa`, `flz_kapazitaet`,
+`flz_prognose`, `flzcalendar`, `flzplaner`, `flzroom`, `flzurlaub`,
+`flzrecruitment`, `flzbqplanung`, `flz_data_protection`,
+`flz_permission_matrix`.
 Davon konsumieren das Modul `AdminAccess` (ADR 0004): `brtop`,
 `flzcalendar` (nur Repository), `flzplaner`, `flzroom`, `flzurlaub`,
 `flzrecruitment`, `flzbqplanung`, `flz_data_protection`,
 `flz_permission_matrix`.
+Davon konsumieren das Modul `SuiteNavigation` (0.5.0): `brsprechstundenbuch`,
+`brstunden`, `flz_akut`, `flz_berichte`, `flz_dpa`, `flz_kapazitaet`,
+`flz_prognose`, `flzcalendar`, `flzplaner`, `flzroom`, `flzurlaub`,
+`flzrecruitment`, `flzbqplanung`, `flz_permission_matrix`.
 
 Änderungen an gemeinsamen UI-Komponenten dürfen die bewährte Bedienung dieser
 Verbraucher nicht unbemerkt verändern (Bedienungsbeständigkeit, siehe
