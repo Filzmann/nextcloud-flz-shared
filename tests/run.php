@@ -54,6 +54,9 @@ try {
         'php/src/Controller/ApiResponder.php',
         'php/src/Model/ModelApiTrait.php',
         'php/src/Service/AppLogger.php',
+        'php/src/AdminAccess/TemporaryAdminAccessService.php',
+        'php/src/AdminAccess/DbTemporaryAdminAccessRepository.php',
+        'php/src/AdminAccess/TemporaryAdminAccessController.php',
         'browser/api-client.js',
         'browser/model.js',
         'browser/repository.js',
@@ -286,6 +289,14 @@ try {
     ], $root);
     if ($status === 0 || !str_contains($stderr . $stdout, 'existiert bereits')) {
         throw new RuntimeException('Ein bestehendes PDF.js-Bundle-Ziel wurde nicht abgelehnt.');
+    }
+
+    require __DIR__ . '/admin-access-test.php';
+
+    // Eigenständiger Prozess: eigene OCP-Stubs für IUserManager/IGroupManager/IAppConfig.
+    [$demoStatus, $demoStdout, $demoStderr] = runProcess([PHP_BINARY, __DIR__ . '/demo-account-provisioning-test.php'], $root);
+    if ($demoStatus !== 0) {
+        throw new RuntimeException('DemoAccountProvisioningService-Test fehlgeschlagen: ' . $demoStderr . $demoStdout);
     }
 
     echo "flz_shared package and isolated bundle tests passed\n";

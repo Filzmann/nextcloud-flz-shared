@@ -7,7 +7,10 @@ und wird nicht als gemeinsame Laufzeit installiert.
 ## Pakete
 
 - `packages/php-runtime`: Composer-Paket `filzmann/shared-runtime` mit
-  `ApiResponder`, `ModelApiTrait` und `AppLogger`.
+  `ApiResponder`, `ModelApiTrait`, `AppLogger`, den Provisioning-Services und
+  dem Modul `AdminAccess` (app-lokaler zeitlich begrenzter Admin-Vollzugriff
+  nach ADR 0004: Service, generischer Controller, DB-Repository mit
+  injizierbarem Tabellennamen, Manager-Policy).
 - `packages/browser`: Browser-Paket `@filzmann/shared-browser` mit
   `ApiClient`, `Model`, `Repository`, kleinen UI-Primitives und der Overlay-/Admin-Access-Komponente.
 - `packages/pdfjs`: zentrale gepinnte Quelle des Drittpakets
@@ -65,6 +68,22 @@ php scripts/build-app-bundle.php \
   --app-id=brstunden \
   --target=/absoluter/pfad/zur/app/js/vendor/pdfjs
 ```
+
+## Verbraucher
+
+Verbraucher des Browser-Pakets (app-lokales Bundle mit Lock unter
+`js/shared/flz-shared.lock.json`): `brstunden`, `brtop`, `flz_data_protection`,
+`flz_permission_matrix`, `flzbqplanung`, `flzcalendar`, `flzplaner`,
+`flzrecruitment`, `flzroom`, `flzurlaub`.
+
+Verbraucher des PHP-Runtime-Pakets (app-lokales Bundle mit Lock unter
+`vendor/flz-shared/flz-shared.lock.json`): `brstunden`, `brtop`,
+`flzcalendar`, `flzplaner`, `flzroom`, `flzurlaub`.
+
+Änderungen an gemeinsamen UI-Komponenten dürfen die bewährte Bedienung dieser
+Verbraucher nicht unbemerkt verändern (Bedienungsbeständigkeit, siehe
+`AGENTS.md`); jede sichtbare Änderung nennt diese Verbraucherliste und wird
+je Verbraucher gegen das Release-Gate „Bedienungsregression“ geprüft.
 
 ## Prüfung
 

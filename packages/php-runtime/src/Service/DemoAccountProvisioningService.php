@@ -15,9 +15,14 @@ use RuntimeException;
  * Zweck: Erzeugt ausschließlich eindeutig registrierte lokale Demokonten und deren Gruppenmitgliedschaften.
  * Zusammenspiel: App-spezifische Demo-Packs -> DemoAccountProvisioningService -> native Nextcloud-Benutzer- und Gruppenverwaltung.
  * Vertrag: Fremde oder LDAP-verwaltete Konten werden niemals wiederverwendet; alle Konten und bestehenden Gruppen werden vor der ersten Mutation geprüft.
- * Die Registrierung liegt im AppConfig der jeweils owning App (ownerAppId), nicht in einer zentralen Basis-App.
+ * Suite-weite Demokonten werden packübergreifend wiederverwendet: Die Registrierung liegt in der gemeinsamen
+ * Suite-Registry (AppConfig von SUITE_REGISTRY_APP_ID). Frühere pro-Pack-Registries (AppConfig des jeweiligen
+ * ownerAppId) bleiben lesend kompatibel und werden beim Schreiben in die gemeinsame Registry überführt.
  */
 final class DemoAccountProvisioningService {
+    /** Feste App-ID der gemeinsamen Suite-Demokonto-Registry. */
+    public const SUITE_REGISTRY_APP_ID = 'flz-suite-demo';
+
     private const REGISTRY_KEY = 'demo_account_registry';
 
     public function __construct(
@@ -44,8 +49,8 @@ final class DemoAccountProvisioningService {
             if ($user !== null) {
                 $owner = $registry[$fixture['uid']]['ownerAppId'] ?? null;
                 $backend = $registry[$fixture['uid']]['backendClass'] ?? null;
-                if ($owner !== $ownerAppId) {
-                    throw new RuntimeException("Das Konto {$fixture['uid']} ist bereits vorhanden und gehört nicht diesem Demo-Pack. Es wurde nichts verändert.");
+                if ($owner === null) {
+                    throw new RuntimeException("Das Konto {$fixture['uid']} ist bereits vorhanden, aber nicht als Demokonto registriert. Es wurde nichts verändert.");
                 }
                 if ($backend !== $user->getBackendClassName()) {
                     throw new RuntimeException("Das registrierte Demokonto {$fixture['uid']} verwendet inzwischen ein anderes Benutzer-Backend. Es wurde nichts verändert.");
@@ -69,7 +74,10 @@ final class DemoAccountProvisioningService {
             }
         }
 
-        $registry = $this->withoutOrphans($ownerAppId, $registry);
+        $registry = $this->withoutOrphans($registry);
+        // Gemeinsame Registry bei jedem Lauf schreiben: migriert Legacy-Einträge
+        // der pro-Pack-Registry zuverlässig in die Suite-Registry.
+        $this->saveRegistry($ownerAppId, $registry);
 
         $createdGroups = 0;
         foreach ($knownGroups as $groupId => $group) {
@@ -120,6 +128,15 @@ final class DemoAccountProvisioningService {
         $this->saveRegistry($ownerAppId, $registry);
     }
 
+    /** @param array<string,array{ownerAppId:string,backendClass:string}> $registry @return array<string,array{ownerAppId:string,backendClass:string}> */
+    private function withoutOrphans(array $registry): array {
+        $cleaned = $registry;
+        foreach (array_keys($registry) as $uid) {
+            if ($this->users->get($uid) === null) unset($cleaned[$uid]);
+        }
+        return $cleaned;
+    }
+
     /** @return list<array{uid:string,displayName:string,groups:list<string>}> */
     private function normalizeFixtures(array $fixtures): array {
         $result = [];
@@ -137,9 +154,25 @@ final class DemoAccountProvisioningService {
         return $result;
     }
 
-    /** @return array<string,array{ownerAppId:string,backendClass:string}> */
+    /**
+     * Gemeinsame Suite-Registry, gemergt mit der früheren pro-Pack-Registry
+     * des aufrufenden Owners (lesend kompatibel, Schreiben nur gemeinsam).
+     *
+     * @return array<string,array{ownerAppId:string,backendClass:string}>
+     */
     private function registry(string $ownerAppId): array {
-        $raw = $this->config->getValueString($ownerAppId, self::REGISTRY_KEY, '');
+        $merged = $this->readRegistry(self::SUITE_REGISTRY_APP_ID);
+        if ($ownerAppId !== self::SUITE_REGISTRY_APP_ID) {
+            foreach ($this->readRegistry($ownerAppId) as $uid => $entry) {
+                $merged[$uid] ??= $entry;
+            }
+        }
+        return $merged;
+    }
+
+    /** @return array<string,array{ownerAppId:string,backendClass:string}> */
+    private function readRegistry(string $appId): array {
+        $raw = $this->config->getValueString($appId, self::REGISTRY_KEY, '');
         if ($raw === '') return [];
         try {
             $decoded = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
@@ -151,20 +184,12 @@ final class DemoAccountProvisioningService {
 
     /** @param array<string,array{ownerAppId:string,backendClass:string}> $registry */
     private function saveRegistry(string $ownerAppId, array $registry): void {
+        unset($ownerAppId);
         $this->config->setValueString(
-            $ownerAppId,
+            self::SUITE_REGISTRY_APP_ID,
             self::REGISTRY_KEY,
             json_encode($registry, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
         );
     }
 
-    /** @param array<string,array{ownerAppId:string,backendClass:string}> $registry @return array<string,array{ownerAppId:string,backendClass:string}> */
-    private function withoutOrphans(string $ownerAppId, array $registry): array {
-        $cleaned = $registry;
-        foreach (array_keys($registry) as $uid) {
-            if ($this->users->get($uid) === null) unset($cleaned[$uid]);
-        }
-        if ($cleaned !== $registry) $this->saveRegistry($ownerAppId, $cleaned);
-        return $cleaned;
-    }
 }
