@@ -9,7 +9,7 @@ use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
 use OCP\IUserSession;
 use OCP\Navigation\Events\LoadAdditionalEntriesEvent;
-use OCP\Navigation\INavigationManager;
+use OCP\INavigationManager;
 
 /**
  * Gemeinsame Consumer-Regel des orgsuite-SuiteMenuCapability-Vertrags

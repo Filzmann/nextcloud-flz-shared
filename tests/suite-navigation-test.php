@@ -27,7 +27,7 @@ use OCP\EventDispatcher\Event;
 use OCP\IUser;
 use OCP\IUserSession;
 use OCP\Navigation\Events\LoadAdditionalEntriesEvent;
-use OCP\Navigation\INavigationManager;
+use OCP\INavigationManager;
 
 function snAssertSame(mixed $expected, mixed $actual, string $label): void
 {

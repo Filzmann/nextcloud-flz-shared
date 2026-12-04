@@ -177,7 +177,7 @@ namespace OCP\Capabilities {
     }
 }
 
-namespace OCP\Navigation {
+namespace OCP {
     if (!interface_exists(INavigationManager::class)) {
         interface INavigationManager {
             public const TYPE_APPS = 'apps';
