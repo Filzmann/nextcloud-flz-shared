@@ -66,6 +66,7 @@ try {
         'browser/overlay.js',
         'browser/l10n.js',
         'browser/pdfjs-loader.js',
+        'browser/tabs.js',
         'LICENSE',
         'flz-shared.lock.json',
     ] as $required) {
@@ -87,6 +88,7 @@ try {
         'browser/overlay.js',
         'browser/l10n.js',
         'browser/pdfjs-loader.js',
+        'browser/tabs.js',
     ])));
     if (!str_contains($browserSource, 'window.OCA.FlzUrlaub.Shared')) {
         throw new RuntimeException('Der Browser-Namespace ist nicht app-spezifisch isoliert.');

@@ -2,6 +2,9 @@
 
 ## 0.5.0 - unreleased
 
+- Browser-Paket 0.4.0: neues Modul `tabs.js` (`shared.ui.Tabs`: ARIA-Tablist mit
+  Klick/Tastatur (ArrowLeft/Right, Home, End), roving tabindex, Panel-Umschaltung,
+  optionaler Hash-Initialwahl und onChange — ersetzt die app-lokalen Tab-Kopien).
 - Browser-Paket 0.3.0: neues Modul `pdfjs-loader.js` (`shared.pdfjs.load()` lädt die
   app-lokale pdfjs-Kopie `js/vendor/pdfjs` inkl. Worker-/Font-/CMap-Konfiguration;
   ersetzt die app-lokalen Loader-Kopien in brstunden und flzrecruitment).

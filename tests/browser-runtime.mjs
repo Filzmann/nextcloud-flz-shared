@@ -81,7 +81,7 @@ const context = vm.createContext({
     window,
 });
 
-for (const file of ['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js', 'l10n.js', 'pdfjs-loader.js']) {
+for (const file of ['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js', 'l10n.js', 'pdfjs-loader.js', 'tabs.js']) {
     const source = readFileSync(resolve(browserRoot, file), 'utf8');
     vm.runInContext(source, context, { filename: file });
 }
@@ -136,6 +136,44 @@ if (shared.pdfjs.assetUrl('pdf.min.mjs') !== `/index.php/apps/${appId}/js/vendor
 }
 if (shared.pdfjs.assetUrl('cmaps/') !== `/index.php/apps/${appId}/js/vendor/pdfjs/cmaps/`) {
     throw new Error('pdfjs.assetUrl bildet die CMap-URL nicht korrekt.');
+}
+
+// tabs.js: ARIA-Tablist-Verhalten gegen das Fake-DOM.
+const panel = makeElement('p1');
+panel.hidden = true;
+const panel2 = makeElement('p2');
+const tab1 = makeElement('t1');
+tab1.setAttribute('role', 'tab');
+tab1.setAttribute('aria-controls', 'p1');
+tab1.setAttribute('aria-selected', 'true');
+const tab2 = makeElement('t2');
+tab2.setAttribute('role', 'tab');
+tab2.setAttribute('aria-controls', 'p2');
+tab2.setAttribute('aria-selected', 'false');
+const tablist = makeElement('tl');
+tablist.setAttribute('role', 'tablist');
+tablist.querySelectorAll = () => [tab1, tab2];
+tab1.listeners = {}; tab2.listeners = {};
+elements['p1'] = panel; elements['p2'] = panel2; elements['tl'] = tablist;
+document.querySelectorAll = (sel) => (sel === '[role="tablist"] [role="tab"]' ? [tab1, tab2] : []);
+let changed = null;
+const tabs = new shared.ui.Tabs({ root: document, onChange: (tab) => { changed = tab.id; } });
+if (tabs.tabs.length !== 2) {
+    throw new Error('Tabs findet die role=tab-Elemente nicht.');
+}
+tabs.activate(tab2, false);
+if (tab2.getAttribute('aria-selected') !== 'true' || tab1.getAttribute('aria-selected') !== 'false'
+    || tab2.getAttribute('tabindex') !== '0' || tab1.getAttribute('tabindex') !== '-1'
+    || panel2.hidden !== false || panel.hidden !== true || changed !== 't2') {
+    throw new Error('Tabs.activate schaltet aria-selected/tabindex/panel/onChange nicht korrekt.');
+}
+tab2.listeners.keydown[0]({ key: 'ArrowRight', preventDefault() {} });
+if (tab1.getAttribute('aria-selected') !== 'true' || !tab1.focused) {
+    throw new Error('Tabs-Tastaturnavigation (ArrowRight) rotiert nicht korrekt.');
+}
+tab1.listeners.keydown[0]({ key: 'End', preventDefault() {} });
+if (tab2.getAttribute('aria-selected') !== 'true') {
+    throw new Error('Tabs-Tastaturnavigation (End) springt nicht auf den letzten Tab.');
 }
 
 const client = new shared.api.ApiClient({ appId });
