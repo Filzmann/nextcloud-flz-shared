@@ -74,9 +74,12 @@ php scripts/build-app-bundle.php \
 ## Verbraucher
 
 Verbraucher des Browser-Pakets (app-lokales Bundle mit Lock unter
-`js/shared/flz-shared.lock.json`): `brstunden`, `brtop`, `flz_data_protection`,
-`flz_permission_matrix`, `flzbqplanung`, `flzcalendar`, `flzplaner`,
-`flzrecruitment`, `flzroom`, `flzurlaub`.
+`js/shared/flz-shared.lock.json`): `brsprechstundenbuch`, `brstunden`, `brtop`,
+`flz_berichte`, `flz_data_protection`, `flz_dpa`, `flz_permission_matrix`,
+`flz_prognose`, `flzbqplanung`, `flzcalendar`, `flzplaner`, `flzrecruitment`,
+`flzroom`, `flzurlaub`.
+Davon konsumieren das Modul `l10n` (Browser-Paket 0.2.0): `brsprechstundenbuch`,
+`flz_berichte`, `flzcalendar`, `flz_dpa`, `flz_prognose`.
 
 Verbraucher des PHP-Runtime-Pakets (app-lokales Bundle mit Lock unter
 `vendor/flz-shared/flz-shared.lock.json`): `brsprechstundenbuch`, `brstunden`,
