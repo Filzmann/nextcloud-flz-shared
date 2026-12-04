@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0 - unreleased
+
+- Neues Modul `SuiteNavigation` im PHP-Runtime-Paket: `SuiteMenuReader` liest
+  den öffentlichen orgsuite-`SuiteMenuCapability`-Vertrag defensiv über die
+  öffentliche OCP-Capabilities-API; `StandaloneNavigationListener` implementiert
+  die verbindliche Consumer-Fallback-Regel (Simon 2026-12-01,
+  orgsuite/docs/architecture.md): eigene Hauptnavigation, wenn orgsuite nicht
+  aktiviert ist, `menu_enabled === false` meldet oder `menu_apps` der eigenen
+  Suite die eigene App-ID nicht enthält. Ersetzt die 14 app-lokalen
+  Listener-Kopien; app-spezifisch bleiben App-ID, Suite und der
+  Navigationseintrag. Provider-Tests in `tests/suite-navigation-test.php`.
+
+
 ## 0.4.0 - unreleased
 
 - Neues Modul `AdminAccess` im PHP-Runtime-Paket: app-lokaler, zeitlich

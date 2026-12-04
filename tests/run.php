@@ -57,6 +57,8 @@ try {
         'php/src/AdminAccess/TemporaryAdminAccessService.php',
         'php/src/AdminAccess/DbTemporaryAdminAccessRepository.php',
         'php/src/AdminAccess/TemporaryAdminAccessController.php',
+        'php/src/SuiteNavigation/SuiteMenuReader.php',
+        'php/src/SuiteNavigation/StandaloneNavigationListener.php',
         'browser/api-client.js',
         'browser/model.js',
         'browser/repository.js',
@@ -292,6 +294,7 @@ try {
     }
 
     require __DIR__ . '/admin-access-test.php';
+    require __DIR__ . '/suite-navigation-test.php';
 
     // Eigenständiger Prozess: eigene OCP-Stubs für IUserManager/IGroupManager/IAppConfig.
     [$demoStatus, $demoStdout, $demoStderr] = runProcess([PHP_BINARY, __DIR__ . '/demo-account-provisioning-test.php'], $root);

@@ -8,9 +8,11 @@ und wird nicht als gemeinsame Laufzeit installiert.
 
 - `packages/php-runtime`: Composer-Paket `filzmann/shared-runtime` mit
   `ApiResponder`, `ModelApiTrait`, `AppLogger`, den Provisioning-Services und
-  dem Modul `AdminAccess` (app-lokaler zeitlich begrenzter Admin-Vollzugriff
+  den Modulen `AdminAccess` (app-lokaler zeitlich begrenzter Admin-Vollzugriff
   nach ADR 0004: Service, generischer Controller, DB-Repository mit
-  injizierbarem Tabellennamen, Manager-Policy).
+  injizierbarem Tabellennamen, Manager-Policy) und `SuiteNavigation`
+  (orgsuite-SuiteMenuCapability-Consumer-Regel: `SuiteMenuReader` +
+  `StandaloneNavigationListener`).
 - `packages/browser`: Browser-Paket `@filzmann/shared-browser` mit
   `ApiClient`, `Model`, `Repository`, kleinen UI-Primitives und der Overlay-/Admin-Access-Komponente.
 - `packages/pdfjs`: zentrale gepinnte Quelle des Drittpakets
