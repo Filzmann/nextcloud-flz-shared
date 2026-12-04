@@ -9,6 +9,7 @@ use DateTimeInterface;
 use DateTimeZone;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
+use OCP\Lock\ILockingProvider;
 use Throwable;
 
 /**
@@ -16,6 +17,11 @@ use Throwable;
  * Der Tabellenname ist app-lokal und wird als Konstruktor-Parameter injiziert;
  * das Schema (id, target_uid, granted_by, starts_at, ends_at, revoked_at,
  * revoked_by, created_at) bleibt pro App in dessen Migration definiert.
+ *
+ * Schreibzugriffe (replaceActive/revokeActive) werden pro Ziel-UID über einen
+ * exklusiven nativen Lock serialisiert, damit parallele activate/revoke keine
+ * Race-Fenster öffnen (fail-closed: Lock-Konflikt propagiert LockedException,
+ * es wird nichts geschrieben).
  */
 final class DbTemporaryAdminAccessRepository implements TemporaryAdminAccessRepositoryInterface
 {
@@ -24,9 +30,21 @@ final class DbTemporaryAdminAccessRepository implements TemporaryAdminAccessRepo
     public function __construct(
         private IDBConnection $db,
         private string $tableName,
+        private ?ILockingProvider $locking = null,
     ) {}
 
     public function replaceActive(string $targetUid, string $grantedBy, DateTimeImmutable $startsAt, DateTimeImmutable $endsAt): array
+    {
+        $lockKey = $this->lockKey($targetUid);
+        $this->acquire($lockKey);
+        try {
+            return $this->replaceActiveLocked($targetUid, $grantedBy, $startsAt, $endsAt);
+        } finally {
+            $this->release($lockKey);
+        }
+    }
+
+    private function replaceActiveLocked(string $targetUid, string $grantedBy, DateTimeImmutable $startsAt, DateTimeImmutable $endsAt): array
     {
         $this->db->beginTransaction();
         try {
@@ -69,6 +87,17 @@ final class DbTemporaryAdminAccessRepository implements TemporaryAdminAccessRepo
     }
 
     public function revokeActive(string $targetUid, string $revokedBy, DateTimeImmutable $revokedAt): bool
+    {
+        $lockKey = $this->lockKey($targetUid);
+        $this->acquire($lockKey);
+        try {
+            return $this->revokeActiveLocked($targetUid, $revokedBy, $revokedAt);
+        } finally {
+            $this->release($lockKey);
+        }
+    }
+
+    private function revokeActiveLocked(string $targetUid, string $revokedBy, DateTimeImmutable $revokedAt): bool
     {
         $qb = $this->db->getQueryBuilder();
         return $qb->update($this->tableName)
@@ -127,6 +156,22 @@ final class DbTemporaryAdminAccessRepository implements TemporaryAdminAccessRepo
             ->fetchAllAssociative();
 
         return array_map([$this, 'mapRow'], $rows);
+    }
+
+    /** Lock-Key pro App-Tabelle und Ziel-UID; exklusiv, damit activate/revoke serialisiert laufen. */
+    private function lockKey(string $targetUid): string
+    {
+        return $this->tableName . '/' . $targetUid;
+    }
+
+    private function acquire(string $lockKey): void
+    {
+        $this->locking?->acquireLock($lockKey, ILockingProvider::LOCK_EXCLUSIVE);
+    }
+
+    private function release(string $lockKey): void
+    {
+        $this->locking?->releaseLock($lockKey, ILockingProvider::LOCK_EXCLUSIVE);
     }
 
     private function mapRow(array $row): array

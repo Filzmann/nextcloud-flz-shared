@@ -2,6 +2,17 @@
 
 ## 0.5.0 - unreleased
 
+- Offener Task (Vormerkung, erster Task, Simon 2026-12-10 nach Security-Audit):
+  AdminAccess-Audit-Logging im PHP-Runtime-Paket ergänzen —
+  `TemporaryAdminAccessService::activate()/revoke()` loggen derzeit nur
+  `grant_id` bzw. nichts; Ziel: strukturierter Log-Kontext mit actor
+  (`granted_by`/`revoked_by`), `target_uid` und Zeitraum (`starts_at`/`ends_at`),
+  plus Log-Eintrag für History-Zugriffe (`state()`), damit die Log-Ebene
+  forensisch nutzbar ist (DB-Audit-Tabelle bleibt autoritativ). Danach
+  Re-Roll des Pakets in die Consumer-Apps (derzeit 10 vendored Bundles) mit
+  Paketversion und Quell-Digest. Hinweis: parallele activate/revoke werden
+  serverseitig bereits per exklusivem `ILockingProvider`-Lock pro Ziel-UID
+  serialisiert (siehe Eintrag unter 0.4.0).
 - Neues Modul `SuiteNavigation` im PHP-Runtime-Paket: `SuiteMenuReader` liest
   den öffentlichen orgsuite-`SuiteMenuCapability`-Vertrag defensiv über die
   öffentliche OCP-Capabilities-API; `StandaloneNavigationListener` implementiert
@@ -27,6 +38,14 @@
   feste Dateiliste, damit neue Modul-Dateien automatisch gebündelt werden.
 - Provider-Tests für das AdminAccess-Modul ergänzt (`tests/admin-access-test.php`
   mit Nextcloud-/PSR-Test-Stubs in `tests/php-stubs.php`).
+- Race-Härtung in `DbTemporaryAdminAccessRepository` (Simon 2026-12-10 nach
+  Security-Audit): `replaceActive()`/`revokeActive()` laufen pro Ziel-UID
+  unter einem exklusiven nativen `ILockingProvider`-Lock (neuer optionaler
+  Konstruktor-Parameter, abwärtskompatibel). Lock-Konflikt propagiert
+  `LockedException` fail-closed ohne DB-Schreibzugriff; parallele
+  activate/revoke können so kein Race-Fenster mehr öffnen. Kein Schema-Eingriff
+  nötig. Consumer-Wiring: `ILockingProvider` wird in den App-Registrations
+  injiziert.
 
 ## 0.1.0 - unreleased
 

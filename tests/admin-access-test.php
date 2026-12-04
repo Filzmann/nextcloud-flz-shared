@@ -206,6 +206,23 @@ class AaConnection implements IDBConnection {
     public function rollBack(): void { $this->tx[] = 'rollback'; }
 }
 
+/** In-Memory-Fake des nativen Locking-Providers; zeichnet Locks auf. */
+final class AaLocking implements \OCP\Lock\ILockingProvider {
+    /** @var list<array{0:string,1:string|null,2:int}> */
+    public array $acquired = [];
+    /** @var list<array{0:string,1:int}> */
+    public array $released = [];
+    public bool $throwOnAcquire = false;
+    public function isLocked(string $path, int $type): bool { return false; }
+    public function acquireLock(string $path, int $type, ?string $readablePath = null): void {
+        if ($this->throwOnAcquire) throw new \OCP\Lock\LockedException($path);
+        $this->acquired[] = [$path, $readablePath, $type];
+    }
+    public function releaseLock(string $path, int $type): void { $this->released[] = [$path, $type]; }
+    public function changeLock(string $path, int $targetType): void {}
+    public function releaseAll(): void {}
+}
+
 final class AaRequest implements IRequest {}
 
 final class AaL10n implements IL10N {
@@ -368,6 +385,35 @@ $rows = $dbRepo->historyForUid('dpo', 5);
 aaAssertSame(1, count($rows), 'historyForUid: eine Zeile');
 aaAssertSame(5, $probe->builders[0]->maxResults, 'historyForUid: Limit gesetzt');
 aaAssertSame('admin1', $rows[0]['targetUid'], 'historyForUid: Mapping targetUid');
+
+// Locking: replaceActive/revokeActive serialisieren pro Ziel über exklusiven nativen Lock.
+$locking = new AaLocking();
+$conn = new AaConnection();
+$dbRepo = new DbTemporaryAdminAccessRepository($conn, 'test_admin_access', $locking);
+$dbRepo->replaceActive('admin2', 'dpo', $now, $now->modify('+30 minutes'));
+aaAssertSame(1, count($locking->acquired), 'replaceActive: Lock wird gehalten');
+aaAssertSame('test_admin_access/admin2', $locking->acquired[0][0], 'replaceActive: Lock-Key aus Tabelle + Ziel-UID');
+aaAssertSame(\OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE, $locking->acquired[0][2], 'replaceActive: exklusiver Lock');
+aaAssertSame(1, count($locking->released), 'replaceActive: Lock wird freigegeben');
+aaAssertSame($locking->acquired[0][0], $locking->released[0][0], 'replaceActive: gleicher Lock-Key wird freigegeben');
+$dbRepo->revokeActive('admin2', 'dpo', $now);
+aaAssertSame(2, count($locking->acquired), 'revokeActive: Lock wird gehalten');
+aaAssertSame(2, count($locking->released), 'revokeActive: Lock wird freigegeben');
+
+// Lock-Konflikt: fail-closed — LockedException propagiert, keine DB-Schreibzugriffe.
+$locking = new AaLocking();
+$locking->throwOnAcquire = true;
+$conn = new AaConnection();
+$dbRepo = new DbTemporaryAdminAccessRepository($conn, 'test_admin_access', $locking);
+aaExpectException(static fn() => $dbRepo->replaceActive('admin2', 'dpo', $now, $now->modify('+30 minutes')), \OCP\Lock\LockedException::class, 'replaceActive: Lock-Konflikt propagiert fail-closed');
+aaAssertSame(0, count($conn->builders), 'replaceActive: bei Lock-Konflikt keine DB-Statements');
+aaAssertSame([], $conn->tx, 'replaceActive: bei Lock-Konflikt keine Transaktion');
+
+// Ohne Locking-Provider bleibt das Verhalten abwärtskompatibel unverändert.
+$conn = new AaConnection();
+$dbRepo = new DbTemporaryAdminAccessRepository($conn, 'test_admin_access');
+$dbRepo->replaceActive('admin2', 'dpo', $now, $now->modify('+30 minutes'));
+aaAssertSame(['begin', 'commit'], $conn->tx, 'ohne Locking-Provider: Transaktion unverändert');
 
 // ---------- Controller (HTTP-Vertrag) ----------
 
