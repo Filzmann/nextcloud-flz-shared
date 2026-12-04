@@ -2,6 +2,9 @@
 
 ## 0.5.0 - unreleased
 
+- Browser-Paket 0.3.0: neues Modul `pdfjs-loader.js` (`shared.pdfjs.load()` lädt die
+  app-lokale pdfjs-Kopie `js/vendor/pdfjs` inkl. Worker-/Font-/CMap-Konfiguration;
+  ersetzt die app-lokalen Loader-Kopien in brstunden und flzrecruitment).
 - Browser-Paket 0.2.0: neues Modul `l10n.js` (Kategorie A). Der bisher in fuenf
   Apps kopierte l10n-Adapter (`js/l10n.js` bzw. `js/modules/localization.js`) liegt
   zentral vor; der Bundle-Build ersetzt `__APP_ID__` app-spezifisch. Export als

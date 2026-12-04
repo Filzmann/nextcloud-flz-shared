@@ -28,6 +28,7 @@ window.window = window;
 window.OC = {
     generateUrl: path => `/index.php${path}`,
     requestToken: 'synthetic-token',
+    linkTo: (app, file) => `/index.php/apps/${app}/${file}`,
 };
 
 const makeElement = (id = '') => ({
@@ -80,7 +81,7 @@ const context = vm.createContext({
     window,
 });
 
-for (const file of ['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js', 'l10n.js']) {
+for (const file of ['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js', 'l10n.js', 'pdfjs-loader.js']) {
     const source = readFileSync(resolve(browserRoot, file), 'utf8');
     vm.runInContext(source, context, { filename: file });
 }
@@ -124,6 +125,17 @@ if (typeof l10n.date(new Date(2026, 0, 2)) !== 'string' || typeof l10n.time(new 
 }
 if (l10n.lower('ÄÖÜ') !== 'äöü') {
     throw new Error('l10n.lower nutzt nicht die Locale.');
+}
+
+// pdfjs-loader: assetUrl mit appId, load() lazy (import wird im Test nicht ausgefuehrt).
+if (typeof shared.pdfjs?.load !== 'function' || typeof shared.pdfjs?.assetUrl !== 'function') {
+    throw new Error('Das gebündelte pdfjs-loader-Modul fehlt.');
+}
+if (shared.pdfjs.assetUrl('pdf.min.mjs') !== `/index.php/apps/${appId}/js/vendor/pdfjs/pdf.min.mjs`) {
+    throw new Error('pdfjs.assetUrl nutzt nicht die app-spezifische js/vendor/pdfjs-Adresse.');
+}
+if (shared.pdfjs.assetUrl('cmaps/') !== `/index.php/apps/${appId}/js/vendor/pdfjs/cmaps/`) {
+    throw new Error('pdfjs.assetUrl bildet die CMap-URL nicht korrekt.');
 }
 
 const client = new shared.api.ApiClient({ appId });
