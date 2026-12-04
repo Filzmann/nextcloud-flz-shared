@@ -66,6 +66,22 @@ php scripts/build-app-bundle.php \
   --target=/absoluter/pfad/zur/app/js/vendor/pdfjs
 ```
 
+## Verbraucher
+
+Verbraucher des Browser-Pakets (app-lokales Bundle mit Lock unter
+`js/shared/flz-shared.lock.json`): `brstunden`, `brtop`, `flz_data_protection`,
+`flz_permission_matrix`, `flzbqplanung`, `flzcalendar`, `flzplaner`,
+`flzrecruitment`, `flzroom`, `flzurlaub`.
+
+Verbraucher des PHP-Runtime-Pakets (app-lokales Bundle mit Lock unter
+`vendor/flz-shared/flz-shared.lock.json`): `brstunden`, `brtop`,
+`flzcalendar`, `flzplaner`, `flzroom`, `flzurlaub`.
+
+Änderungen an gemeinsamen UI-Komponenten dürfen die bewährte Bedienung dieser
+Verbraucher nicht unbemerkt verändern (Bedienungsbeständigkeit, siehe
+`AGENTS.md`); jede sichtbare Änderung nennt diese Verbraucherliste und wird
+je Verbraucher gegen das Release-Gate „Bedienungsregression“ geprüft.
+
 ## Prüfung
 
 ```bash

@@ -23,6 +23,17 @@ besitzen.
   aktualisiert. Bestehende Buildziele werden nicht still überschrieben.
 - Verhaltensänderungen folgen Red-Green-Refactor; die kleinste reale
   Verbrauchergrenze wird zusätzlich im jeweiligen App-Repository geprüft.
+- Bedienungsbeständigkeit („Was funktioniert, darf bleiben“, verbindlich ab
+  2026-12-04): Änderungen an gemeinsamen UI-Komponenten dürfen die bewährte
+  Bedienung der Verbraucher nicht unbemerkt verändern. Jede sichtbare Änderung
+  wird mit Paketversion, Quell-Digest und Verbraucherliste (siehe README)
+  geführt; die kleinste reale Verbrauchergrenze wird zusätzlich im jeweiligen
+  App-Repository gegen das Release-Gate „Bedienungsregression“ (Abschnitt in
+  der manuellen Abnahmeprüfvorschrift des App-Repositories) geprüft. Sichtbare
+  Änderungen brauchen einen
+  konkreten Nutzen und erfolgen als kleinste wirksame Änderung; wesentliche
+  Änderungen am erlernten Bedienablauf benötigen die explizite Freigabe durch
+  Simon.
 - Keine Commits, Pushes oder Veröffentlichung ohne ausdrückliche Freigabe.
 
 ## Prüfung
