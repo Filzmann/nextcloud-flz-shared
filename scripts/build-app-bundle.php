@@ -46,7 +46,7 @@ if ($component === 'browser') {
     if (!mkdir($target, 0775, true) && !is_dir($target)) {
         fail('Browser-Bundle-Verzeichnis konnte nicht angelegt werden: ' . $target);
     }
-    writeBrowserBundle($browserPackage, $target, $appNamespace);
+    writeBrowserBundle($browserPackage, $target, $appNamespace, $appId);
     writeFile($target . '/LICENSE', readRequired($root . '/LICENSE'));
     $lock = [
         'schema' => 1,
@@ -128,7 +128,7 @@ writeFile(
 );
 runComposer($composerBinary, $target . '/php');
 
-writeBrowserBundle($browserPackage, $browserTarget, $appNamespace);
+writeBrowserBundle($browserPackage, $browserTarget, $appNamespace, $appId);
 
 writeFile($target . '/LICENSE', readRequired($root . '/LICENSE'));
 $lock = [
@@ -291,11 +291,13 @@ function writeFile(string $path, string $content): void {
     }
 }
 
-function writeBrowserBundle(string $browserPackage, string $browserTarget, string $appNamespace): void
+function writeBrowserBundle(string $browserPackage, string $browserTarget, string $appNamespace, string $appId): void
 {
-    foreach (['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js'] as $file) {
+    foreach (['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js', 'l10n.js'] as $file) {
         $source = readRequired($browserPackage . '/src/' . $file);
-        writeFile($browserTarget . '/' . $file, str_replace('__APP_NAMESPACE__', $appNamespace, $source));
+        $source = str_replace('__APP_NAMESPACE__', $appNamespace, $source);
+        $source = str_replace('__APP_ID__', $appId, $source);
+        writeFile($browserTarget . '/' . $file, $source);
     }
 }
 

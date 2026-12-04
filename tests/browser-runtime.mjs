@@ -54,6 +54,7 @@ const elements = { notice: noticeElement };
 const appendedStyles = [];
 const docListeners = {};
 const document = {
+    documentElement: { dataset: { locale: 'de_DE' }, lang: 'de_DE' },
     getElementById: id => elements[id] ?? null,
     createElement: () => makeElement(),
     querySelectorAll: () => [],
@@ -79,7 +80,7 @@ const context = vm.createContext({
     window,
 });
 
-for (const file of ['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js']) {
+for (const file of ['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js', 'l10n.js']) {
     const source = readFileSync(resolve(browserRoot, file), 'utf8');
     vm.runInContext(source, context, { filename: file });
 }
@@ -93,6 +94,36 @@ if (!shared?.ui?.Overlay || !shared?.ui?.AdminAccessOverlay) {
 }
 if ('LocalBase' in window) {
     throw new Error('Das Browser-Bundle erzeugt weiterhin ein window.LocalBase-Global.');
+}
+
+// l10n-Modul: App-Global + Shared-Export, t/n mit und ohne window.t/n.
+const l10n = shared.l10n;
+const legacyGlobal = window[appNamespace]?.l10n;
+if (!l10n || legacyGlobal !== l10n) {
+    throw new Error('Das gebündelte l10n-Modul stellt weder Shared.l10n noch das App-Global bereit.');
+}
+if (l10n.t('Hallo {name}', { name: 'Welt' }) !== 'Hallo Welt') {
+    throw new Error('l10n.t interpoliert ohne window.t nicht.');
+}
+if (l10n.n('{count} Eintrag', '{count} Einträge', 1) !== '1 Eintrag'
+    || l10n.n('{count} Eintrag', '{count} Einträge', 3) !== '3 Einträge') {
+    throw new Error('l10n.n wählt ohne window.n nicht die richtige Form.');
+}
+window.t = (app, message, parameters) => `${app}:${message}:${JSON.stringify(parameters)}`;
+window.n = (app, singular, plural, count) => `${app}:${count === 1 ? singular : plural}`;
+if (l10n.t('Hallo', { a: 1 }) !== `flzexample:Hallo:{"a":1}`.replace('flzexample', appId)) {
+    throw new Error('l10n.t nutzt window.t nicht mit appId.');
+}
+if (l10n.n('a', 'b', 2) !== `${appId}:b`) {
+    throw new Error('l10n.n nutzt window.n nicht mit appId.');
+}
+delete window.t;
+delete window.n;
+if (typeof l10n.date(new Date(2026, 0, 2)) !== 'string' || typeof l10n.time(new Date(2026, 0, 2, 3, 4)) !== 'string') {
+    throw new Error('l10n.date/time liefern keine formatierten Strings.');
+}
+if (l10n.lower('ÄÖÜ') !== 'äöü') {
+    throw new Error('l10n.lower nutzt nicht die Locale.');
 }
 
 const client = new shared.api.ApiClient({ appId });

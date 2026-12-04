@@ -64,6 +64,7 @@ try {
         'browser/repository.js',
         'browser/ui.js',
         'browser/overlay.js',
+        'browser/l10n.js',
         'LICENSE',
         'flz-shared.lock.json',
     ] as $required) {
@@ -83,9 +84,17 @@ try {
         'browser/repository.js',
         'browser/ui.js',
         'browser/overlay.js',
+        'browser/l10n.js',
     ])));
     if (!str_contains($browserSource, 'window.OCA.FlzUrlaub.Shared')) {
         throw new RuntimeException('Der Browser-Namespace ist nicht app-spezifisch isoliert.');
+    }
+    $l10nSource = $firstFiles['browser/l10n.js'];
+    if (!str_contains($l10nSource, "const appId = 'flzurlaub';") || str_contains($l10nSource, '__APP_ID__')) {
+        throw new RuntimeException('Die App-ID ist im gebündelten l10n-Modul nicht app-spezifisch ersetzt.');
+    }
+    if (!str_contains($l10nSource, 'window.FlzUrlaub.l10n = l10n;')) {
+        throw new RuntimeException('Das bewahrte App-Global window.<NS>.l10n fehlt im gebündelten l10n-Modul.');
     }
 
     foreach ($firstFiles as $path => $content) {

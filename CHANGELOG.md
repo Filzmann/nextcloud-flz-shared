@@ -2,6 +2,14 @@
 
 ## 0.5.0 - unreleased
 
+- Browser-Paket 0.2.0: neues Modul `l10n.js` (Kategorie A). Der bisher in fuenf
+  Apps kopierte l10n-Adapter (`js/l10n.js` bzw. `js/modules/localization.js`) liegt
+  zentral vor; der Bundle-Build ersetzt `__APP_ID__` app-spezifisch. Export als
+  `window.OCA.<NS>.Shared.l10n` und bewahrtes App-Global `window.<NS>.l10n` —
+  App-Code bleibt unveraendert. Verhalten (t/n/date/time/lower, Fallback ohne
+  window.t/n) ist byte-identisch zu den bisherigen Kopien und im Browser-Runtime-Test
+  verankert.
+
 - Offener Task (Vormerkung, erster Task, Simon 2026-12-10 nach Security-Audit):
   AdminAccess-Audit-Logging im PHP-Runtime-Paket ergänzen —
   `TemporaryAdminAccessService::activate()/revoke()` loggen derzeit nur
