@@ -80,6 +80,8 @@ Verbraucher des Browser-Pakets (app-lokales Bundle mit Lock unter
 `flzroom`, `flzurlaub`.
 Davon konsumieren das Modul `l10n` (Browser-Paket 0.2.0): `brsprechstundenbuch`,
 `flz_berichte`, `flzcalendar`, `flz_dpa`, `flz_prognose`.
+Davon konsumieren das Modul `pdfjs-loader` (Browser-Paket 0.3.0): `brstunden`,
+`flzrecruitment` (jeweils mit app-lokalem `js/vendor/pdfjs`-Asset).
 
 Verbraucher des PHP-Runtime-Pakets (app-lokales Bundle mit Lock unter
 `vendor/flz-shared/flz-shared.lock.json`): `brsprechstundenbuch`, `brstunden`,
