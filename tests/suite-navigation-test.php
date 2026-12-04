@@ -22,7 +22,7 @@ foreach ([
 use Filzmann\Shared\SuiteNavigation\StandaloneNavigationListener;
 use Filzmann\Shared\SuiteNavigation\SuiteMenuReader;
 use OCP\App\IAppManager;
-use OCP\Capabilities\ICapabilitiesManager;
+use OC\CapabilitiesManager;
 use OCP\EventDispatcher\Event;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -51,9 +51,9 @@ final class SnAppManager implements IAppManager {
     public function isEnabledForUser(string $appId, IUser $user): bool { return $this->orgsuiteEnabled; }
 }
 
-final class SnCapabilities implements ICapabilitiesManager {
+final class SnCapabilities extends CapabilitiesManager {
     public function __construct(public array $capabilities, public bool $throws = false) {}
-    public function getCapabilities(): array {
+    public function getCapabilities(bool $public = false, bool $initialState = false): array {
         if ($this->throws) { throw new RuntimeException('capabilities broken'); }
         return $this->capabilities;
     }
@@ -66,7 +66,7 @@ final class SnNavigation implements INavigationManager {
 }
 
 $entry = ['id' => 'flzurlaub', 'type' => 'apps', 'app' => 'flzurlaub', 'href' => '/apps/flzurlaub/', 'icon' => 'app.svg', 'name' => 'Urlaub', 'order' => 82];
-$makeListener = static function (?IUser $user, bool $orgsuiteEnabled, ICapabilitiesManager $capabilities, &$nav) use ($entry): StandaloneNavigationListener {
+$makeListener = static function (?IUser $user, bool $orgsuiteEnabled, CapabilitiesManager $capabilities, &$nav) use ($entry): StandaloneNavigationListener {
     $nav = new SnNavigation();
     $reader = new SuiteMenuReader($capabilities);
     return new StandaloneNavigationListener(

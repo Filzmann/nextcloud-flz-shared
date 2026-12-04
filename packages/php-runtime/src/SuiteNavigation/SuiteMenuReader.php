@@ -4,21 +4,22 @@ declare(strict_types=1);
 
 namespace Filzmann\Shared\SuiteNavigation;
 
-use OCP\Capabilities\ICapabilitiesManager;
+use OC\CapabilitiesManager;
 use Throwable;
 
 /**
  * Liest den öffentlichen orgsuite-SuiteMenuCapability-Vertrag
  * (['orgsuite' => ['menu_enabled' => bool, 'menu_apps' => array{flz: list<string>, br: list<string>}]])
- * defensiv über die öffentliche OCP-Capabilities-API. Fehlende, ungültige
- * oder fehlerhafte Capability liefert null (gültiger Standalone-Zustand).
+ * defensiv über den DI-registrierten nativen CapabilitiesManager (OC\CapabilitiesManager; NC 35
+ * bietet keine öffentliche OCP-Reader-Schnittstelle, der NC-Kern injiziert dieselbe Klasse).
+ * Fehlende, ungültige oder fehlerhafte Capability liefert null (gültiger Standalone-Zustand).
  */
 final class SuiteMenuReader
 {
     public const SUITE_APP_ID = 'orgsuite';
 
     public function __construct(
-        private ICapabilitiesManager $capabilities,
+        private ?CapabilitiesManager $capabilitiesManager = null,
     ) {}
 
     /**
@@ -27,7 +28,7 @@ final class SuiteMenuReader
     public function read(string $suite): ?array
     {
         try {
-            $capabilities = $this->capabilities->getCapabilities();
+            $capabilities = $this->capabilitiesManager?->getCapabilities() ?? [];
         } catch (Throwable) {
             return null;
         }

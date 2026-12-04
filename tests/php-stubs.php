@@ -169,10 +169,11 @@ namespace OCP\App {
     }
 }
 
-namespace OCP\Capabilities {
-    if (!interface_exists(ICapabilitiesManager::class)) {
-        interface ICapabilitiesManager {
-            public function getCapabilities(): array;
+namespace OC {
+    if (!class_exists(CapabilitiesManager::class)) {
+        class CapabilitiesManager {
+            public function registerCapability(callable $callable): void {}
+            public function getCapabilities(bool $public = false, bool $initialState = false): array { return []; }
         }
     }
 }
