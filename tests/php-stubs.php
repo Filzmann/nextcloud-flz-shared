@@ -180,7 +180,7 @@ namespace OCP\Capabilities {
 namespace OCP {
     if (!interface_exists(INavigationManager::class)) {
         interface INavigationManager {
-            public const TYPE_APPS = 'apps';
+            public const TYPE_APPS = 'link';
             public function add(callable $entry): void;
         }
     }
