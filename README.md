@@ -78,7 +78,12 @@ Verbraucher des Browser-Pakets (app-lokales Bundle mit Lock unter
 
 Verbraucher des PHP-Runtime-Pakets (app-lokales Bundle mit Lock unter
 `vendor/flz-shared/flz-shared.lock.json`): `brstunden`, `brtop`,
-`flzcalendar`, `flzplaner`, `flzroom`, `flzurlaub`.
+`flzcalendar`, `flzplaner`, `flzroom`, `flzurlaub`, `flzrecruitment`,
+`flzbqplanung`, `flz_data_protection`, `flz_permission_matrix`.
+Davon konsumieren das Modul `AdminAccess` (ADR 0004): `brtop`,
+`flzcalendar` (nur Repository), `flzplaner`, `flzroom`, `flzurlaub`,
+`flzrecruitment`, `flzbqplanung`, `flz_data_protection`,
+`flz_permission_matrix`.
 
 Änderungen an gemeinsamen UI-Komponenten dürfen die bewährte Bedienung dieser
 Verbraucher nicht unbemerkt verändern (Bedienungsbeständigkeit, siehe
