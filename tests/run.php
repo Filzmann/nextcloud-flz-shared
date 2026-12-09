@@ -57,11 +57,16 @@ try {
         'php/src/AdminAccess/TemporaryAdminAccessService.php',
         'php/src/AdminAccess/DbTemporaryAdminAccessRepository.php',
         'php/src/AdminAccess/TemporaryAdminAccessController.php',
+        'php/src/SuiteNavigation/SuiteMenuReader.php',
+        'php/src/SuiteNavigation/StandaloneNavigationListener.php',
         'browser/api-client.js',
         'browser/model.js',
         'browser/repository.js',
         'browser/ui.js',
         'browser/overlay.js',
+        'browser/l10n.js',
+        'browser/pdfjs-loader.js',
+        'browser/tabs.js',
         'LICENSE',
         'flz-shared.lock.json',
     ] as $required) {
@@ -81,9 +86,23 @@ try {
         'browser/repository.js',
         'browser/ui.js',
         'browser/overlay.js',
+        'browser/l10n.js',
+        'browser/pdfjs-loader.js',
+        'browser/tabs.js',
     ])));
     if (!str_contains($browserSource, 'window.OCA.FlzUrlaub.Shared')) {
         throw new RuntimeException('Der Browser-Namespace ist nicht app-spezifisch isoliert.');
+    }
+    $l10nSource = $firstFiles['browser/l10n.js'];
+    if (!str_contains($l10nSource, "const appId = 'flzurlaub';") || str_contains($l10nSource, '__APP_ID__')) {
+        throw new RuntimeException('Die App-ID ist im gebündelten l10n-Modul nicht app-spezifisch ersetzt.');
+    }
+    if (!str_contains($l10nSource, 'window.FlzUrlaub.l10n = l10n;')) {
+        throw new RuntimeException('Das bewahrte App-Global window.<NS>.l10n fehlt im gebündelten l10n-Modul.');
+    }
+    $pdfjsSource = $firstFiles['browser/pdfjs-loader.js'];
+    if (!str_contains($pdfjsSource, "linkTo('flzurlaub', `js/vendor/pdfjs/") || str_contains($pdfjsSource, '__APP_ID__')) {
+        throw new RuntimeException('Die App-ID ist im gebündelten pdfjs-loader nicht app-spezifisch ersetzt.');
     }
 
     foreach ($firstFiles as $path => $content) {
@@ -292,6 +311,7 @@ try {
     }
 
     require __DIR__ . '/admin-access-test.php';
+    require __DIR__ . '/suite-navigation-test.php';
 
     // Eigenständiger Prozess: eigene OCP-Stubs für IUserManager/IGroupManager/IAppConfig.
     [$demoStatus, $demoStdout, $demoStderr] = runProcess([PHP_BINARY, __DIR__ . '/demo-account-provisioning-test.php'], $root);

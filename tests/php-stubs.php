@@ -65,6 +65,23 @@ namespace OCP\AppFramework\Utility {
     }
 }
 
+namespace OCP\Lock {
+    if (!interface_exists(ILockingProvider::class)) {
+        interface ILockingProvider {
+            public const LOCK_SHARED = 1;
+            public const LOCK_EXCLUSIVE = 2;
+            public function isLocked(string $path, int $type): bool;
+            public function acquireLock(string $path, int $type, ?string $readablePath = null): void;
+            public function releaseLock(string $path, int $type): void;
+            public function changeLock(string $path, int $targetType): void;
+            public function releaseAll(): void;
+        }
+    }
+    if (!class_exists(LockedException::class)) {
+        class LockedException extends \Exception {}
+    }
+}
+
 namespace OCP\DB\QueryBuilder {
     if (!interface_exists(IQueryBuilder::class)) {
         interface IQueryBuilder {
@@ -141,5 +158,48 @@ namespace OCP\AppFramework\Http\Attribute {
     if (!class_exists(NoCSRFRequired::class)) {
         #[\Attribute(\Attribute::TARGET_METHOD)]
         final class NoCSRFRequired {}
+    }
+}
+
+namespace OCP\App {
+    if (!interface_exists(IAppManager::class)) {
+        interface IAppManager {
+            public function isEnabledForUser(string $appId, \OCP\IUser $user): bool;
+        }
+    }
+}
+
+namespace OC {
+    if (!class_exists(CapabilitiesManager::class)) {
+        class CapabilitiesManager {
+            public function registerCapability(callable $callable): void {}
+            public function getCapabilities(bool $public = false, bool $initialState = false): array { return []; }
+        }
+    }
+}
+
+namespace OCP {
+    if (!interface_exists(INavigationManager::class)) {
+        interface INavigationManager {
+            public const TYPE_APPS = 'link';
+            public function add(callable $entry): void;
+        }
+    }
+}
+
+namespace OCP\EventDispatcher {
+    if (!class_exists(Event::class)) {
+        class Event {}
+    }
+    if (!interface_exists(IEventListener::class)) {
+        interface IEventListener {
+            public function handle(Event $event): void;
+        }
+    }
+}
+
+namespace OCP\Navigation\Events {
+    if (!class_exists(LoadAdditionalEntriesEvent::class)) {
+        class LoadAdditionalEntriesEvent extends \OCP\EventDispatcher\Event {}
     }
 }

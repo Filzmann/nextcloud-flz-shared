@@ -28,6 +28,7 @@ window.window = window;
 window.OC = {
     generateUrl: path => `/index.php${path}`,
     requestToken: 'synthetic-token',
+    linkTo: (app, file) => `/index.php/apps/${app}/${file}`,
 };
 
 const makeElement = (id = '') => ({
@@ -54,6 +55,7 @@ const elements = { notice: noticeElement };
 const appendedStyles = [];
 const docListeners = {};
 const document = {
+    documentElement: { dataset: { locale: 'de_DE' }, lang: 'de_DE' },
     getElementById: id => elements[id] ?? null,
     createElement: () => makeElement(),
     querySelectorAll: () => [],
@@ -79,7 +81,7 @@ const context = vm.createContext({
     window,
 });
 
-for (const file of ['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js']) {
+for (const file of ['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js', 'l10n.js', 'pdfjs-loader.js', 'tabs.js']) {
     const source = readFileSync(resolve(browserRoot, file), 'utf8');
     vm.runInContext(source, context, { filename: file });
 }
@@ -93,6 +95,85 @@ if (!shared?.ui?.Overlay || !shared?.ui?.AdminAccessOverlay) {
 }
 if ('LocalBase' in window) {
     throw new Error('Das Browser-Bundle erzeugt weiterhin ein window.LocalBase-Global.');
+}
+
+// l10n-Modul: App-Global + Shared-Export, t/n mit und ohne window.t/n.
+const l10n = shared.l10n;
+const legacyGlobal = window[appNamespace]?.l10n;
+if (!l10n || legacyGlobal !== l10n) {
+    throw new Error('Das gebündelte l10n-Modul stellt weder Shared.l10n noch das App-Global bereit.');
+}
+if (l10n.t('Hallo {name}', { name: 'Welt' }) !== 'Hallo Welt') {
+    throw new Error('l10n.t interpoliert ohne window.t nicht.');
+}
+if (l10n.n('{count} Eintrag', '{count} Einträge', 1) !== '1 Eintrag'
+    || l10n.n('{count} Eintrag', '{count} Einträge', 3) !== '3 Einträge') {
+    throw new Error('l10n.n wählt ohne window.n nicht die richtige Form.');
+}
+window.t = (app, message, parameters) => `${app}:${message}:${JSON.stringify(parameters)}`;
+window.n = (app, singular, plural, count) => `${app}:${count === 1 ? singular : plural}`;
+if (l10n.t('Hallo', { a: 1 }) !== `flzexample:Hallo:{"a":1}`.replace('flzexample', appId)) {
+    throw new Error('l10n.t nutzt window.t nicht mit appId.');
+}
+if (l10n.n('a', 'b', 2) !== `${appId}:b`) {
+    throw new Error('l10n.n nutzt window.n nicht mit appId.');
+}
+delete window.t;
+delete window.n;
+if (typeof l10n.date(new Date(2026, 0, 2)) !== 'string' || typeof l10n.time(new Date(2026, 0, 2, 3, 4)) !== 'string') {
+    throw new Error('l10n.date/time liefern keine formatierten Strings.');
+}
+if (l10n.lower('ÄÖÜ') !== 'äöü') {
+    throw new Error('l10n.lower nutzt nicht die Locale.');
+}
+
+// pdfjs-loader: assetUrl mit appId, load() lazy (import wird im Test nicht ausgefuehrt).
+if (typeof shared.pdfjs?.load !== 'function' || typeof shared.pdfjs?.assetUrl !== 'function') {
+    throw new Error('Das gebündelte pdfjs-loader-Modul fehlt.');
+}
+if (shared.pdfjs.assetUrl('pdf.min.mjs') !== `/index.php/apps/${appId}/js/vendor/pdfjs/pdf.min.mjs`) {
+    throw new Error('pdfjs.assetUrl nutzt nicht die app-spezifische js/vendor/pdfjs-Adresse.');
+}
+if (shared.pdfjs.assetUrl('cmaps/') !== `/index.php/apps/${appId}/js/vendor/pdfjs/cmaps/`) {
+    throw new Error('pdfjs.assetUrl bildet die CMap-URL nicht korrekt.');
+}
+
+// tabs.js: ARIA-Tablist-Verhalten gegen das Fake-DOM.
+const panel = makeElement('p1');
+panel.hidden = true;
+const panel2 = makeElement('p2');
+const tab1 = makeElement('t1');
+tab1.setAttribute('role', 'tab');
+tab1.setAttribute('aria-controls', 'p1');
+tab1.setAttribute('aria-selected', 'true');
+const tab2 = makeElement('t2');
+tab2.setAttribute('role', 'tab');
+tab2.setAttribute('aria-controls', 'p2');
+tab2.setAttribute('aria-selected', 'false');
+const tablist = makeElement('tl');
+tablist.setAttribute('role', 'tablist');
+tablist.querySelectorAll = () => [tab1, tab2];
+tab1.listeners = {}; tab2.listeners = {};
+elements['p1'] = panel; elements['p2'] = panel2; elements['tl'] = tablist;
+document.querySelectorAll = (sel) => (sel === '[role="tablist"] [role="tab"]' ? [tab1, tab2] : []);
+let changed = null;
+const tabs = new shared.ui.Tabs({ root: document, onChange: (tab) => { changed = tab.id; } });
+if (tabs.tabs.length !== 2) {
+    throw new Error('Tabs findet die role=tab-Elemente nicht.');
+}
+tabs.activate(tab2, false);
+if (tab2.getAttribute('aria-selected') !== 'true' || tab1.getAttribute('aria-selected') !== 'false'
+    || tab2.getAttribute('tabindex') !== '0' || tab1.getAttribute('tabindex') !== '-1'
+    || panel2.hidden !== false || panel.hidden !== true || changed !== 't2') {
+    throw new Error('Tabs.activate schaltet aria-selected/tabindex/panel/onChange nicht korrekt.');
+}
+tab2.listeners.keydown[0]({ key: 'ArrowRight', preventDefault() {} });
+if (tab1.getAttribute('aria-selected') !== 'true' || !tab1.focused) {
+    throw new Error('Tabs-Tastaturnavigation (ArrowRight) rotiert nicht korrekt.');
+}
+tab1.listeners.keydown[0]({ key: 'End', preventDefault() {} });
+if (tab2.getAttribute('aria-selected') !== 'true') {
+    throw new Error('Tabs-Tastaturnavigation (End) springt nicht auf den letzten Tab.');
 }
 
 const client = new shared.api.ApiClient({ appId });

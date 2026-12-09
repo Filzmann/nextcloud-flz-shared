@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.5.0 - unreleased
+
+- Browser-Paket 0.4.0: neues Modul `tabs.js` (`shared.ui.Tabs`: ARIA-Tablist mit
+  Klick/Tastatur (ArrowLeft/Right, Home, End), roving tabindex, Panel-Umschaltung,
+  optionaler Hash-Initialwahl und onChange — ersetzt die app-lokalen Tab-Kopien).
+- Browser-Paket 0.3.0: neues Modul `pdfjs-loader.js` (`shared.pdfjs.load()` lädt die
+  app-lokale pdfjs-Kopie `js/vendor/pdfjs` inkl. Worker-/Font-/CMap-Konfiguration;
+  ersetzt die app-lokalen Loader-Kopien in brstunden und flzrecruitment).
+- Browser-Paket 0.2.0: neues Modul `l10n.js` (Kategorie A). Der bisher in fuenf
+  Apps kopierte l10n-Adapter (`js/l10n.js` bzw. `js/modules/localization.js`) liegt
+  zentral vor; der Bundle-Build ersetzt `__APP_ID__` app-spezifisch. Export als
+  `window.OCA.<NS>.Shared.l10n` und bewahrtes App-Global `window.<NS>.l10n` —
+  App-Code bleibt unveraendert. Verhalten (t/n/date/time/lower, Fallback ohne
+  window.t/n) ist byte-identisch zu den bisherigen Kopien und im Browser-Runtime-Test
+  verankert.
+
+- Offener Task (Vormerkung, erster Task, Simon 2026-12-10 nach Security-Audit):
+  AdminAccess-Audit-Logging im PHP-Runtime-Paket ergänzen —
+  `TemporaryAdminAccessService::activate()/revoke()` loggen derzeit nur
+  `grant_id` bzw. nichts; Ziel: strukturierter Log-Kontext mit actor
+  (`granted_by`/`revoked_by`), `target_uid` und Zeitraum (`starts_at`/`ends_at`),
+  plus Log-Eintrag für History-Zugriffe (`state()`), damit die Log-Ebene
+  forensisch nutzbar ist (DB-Audit-Tabelle bleibt autoritativ). Danach
+  Re-Roll des Pakets in die Consumer-Apps (derzeit 10 vendored Bundles) mit
+  Paketversion und Quell-Digest. Hinweis: parallele activate/revoke werden
+  serverseitig bereits per exklusivem `ILockingProvider`-Lock pro Ziel-UID
+  serialisiert (siehe Eintrag unter 0.4.0).
+- Neues Modul `SuiteNavigation` im PHP-Runtime-Paket: `SuiteMenuReader` liest
+  den öffentlichen orgsuite-`SuiteMenuCapability`-Vertrag defensiv über die
+  öffentliche OCP-Capabilities-API; `StandaloneNavigationListener` implementiert
+  die verbindliche Consumer-Fallback-Regel (Simon 2026-12-01,
+  orgsuite/docs/architecture.md): eigene Hauptnavigation, wenn orgsuite nicht
+  aktiviert ist, `menu_enabled === false` meldet oder `menu_apps` der eigenen
+  Suite die eigene App-ID nicht enthält. Ersetzt die 14 app-lokalen
+  Listener-Kopien; app-spezifisch bleiben App-ID, Suite und der
+  Navigationseintrag. Provider-Tests in `tests/suite-navigation-test.php`.
+
+
 ## 0.4.0 - unreleased
 
 - Neues Modul `AdminAccess` im PHP-Runtime-Paket: app-lokaler, zeitlich
@@ -14,6 +52,14 @@
   feste Dateiliste, damit neue Modul-Dateien automatisch gebündelt werden.
 - Provider-Tests für das AdminAccess-Modul ergänzt (`tests/admin-access-test.php`
   mit Nextcloud-/PSR-Test-Stubs in `tests/php-stubs.php`).
+- Race-Härtung in `DbTemporaryAdminAccessRepository` (Simon 2026-12-10 nach
+  Security-Audit): `replaceActive()`/`revokeActive()` laufen pro Ziel-UID
+  unter einem exklusiven nativen `ILockingProvider`-Lock (neuer optionaler
+  Konstruktor-Parameter, abwärtskompatibel). Lock-Konflikt propagiert
+  `LockedException` fail-closed ohne DB-Schreibzugriff; parallele
+  activate/revoke können so kein Race-Fenster mehr öffnen. Kein Schema-Eingriff
+  nötig. Consumer-Wiring: `ILockingProvider` wird in den App-Registrations
+  injiziert.
 
 ## 0.1.0 - unreleased
 

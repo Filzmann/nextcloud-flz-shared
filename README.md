@@ -8,9 +8,11 @@ und wird nicht als gemeinsame Laufzeit installiert.
 
 - `packages/php-runtime`: Composer-Paket `filzmann/shared-runtime` mit
   `ApiResponder`, `ModelApiTrait`, `AppLogger`, den Provisioning-Services und
-  dem Modul `AdminAccess` (app-lokaler zeitlich begrenzter Admin-Vollzugriff
+  den Modulen `AdminAccess` (app-lokaler zeitlich begrenzter Admin-Vollzugriff
   nach ADR 0004: Service, generischer Controller, DB-Repository mit
-  injizierbarem Tabellennamen, Manager-Policy).
+  injizierbarem Tabellennamen, Manager-Policy) und `SuiteNavigation`
+  (orgsuite-SuiteMenuCapability-Consumer-Regel: `SuiteMenuReader` +
+  `StandaloneNavigationListener`).
 - `packages/browser`: Browser-Paket `@filzmann/shared-browser` mit
   `ApiClient`, `Model`, `Repository`, kleinen UI-Primitives und der Overlay-/Admin-Access-Komponente.
 - `packages/pdfjs`: zentrale gepinnte Quelle des Drittpakets
@@ -72,13 +74,32 @@ php scripts/build-app-bundle.php \
 ## Verbraucher
 
 Verbraucher des Browser-Pakets (app-lokales Bundle mit Lock unter
-`js/shared/flz-shared.lock.json`): `brstunden`, `brtop`, `flz_data_protection`,
-`flz_permission_matrix`, `flzbqplanung`, `flzcalendar`, `flzplaner`,
-`flzrecruitment`, `flzroom`, `flzurlaub`.
+`js/shared/flz-shared.lock.json`): `brsprechstundenbuch`, `brstunden`, `brtop`,
+`flz_berichte`, `flz_data_protection`, `flz_dpa`, `flz_permission_matrix`,
+`flz_prognose`, `flzbqplanung`, `flzcalendar`, `flzplaner`, `flzrecruitment`,
+`flzroom`, `flzurlaub`.
+Davon konsumieren das Modul `l10n` (Browser-Paket 0.2.0): `brsprechstundenbuch`,
+`flz_berichte`, `flzcalendar`, `flz_dpa`, `flz_prognose`.
+Davon konsumieren das Modul `pdfjs-loader` (Browser-Paket 0.3.0): `brstunden`,
+`flzrecruitment` (jeweils mit app-lokalem `js/vendor/pdfjs`-Asset).
+Davon konsumieren das Modul `tabs` (Browser-Paket 0.4.0, `shared.ui.Tabs`):
+`brtop`, `flz_data_protection`, `flz_permission_matrix`, `flzbqplanung`,
+`flzrecruitment`, `flzroom`.
 
 Verbraucher des PHP-Runtime-Pakets (app-lokales Bundle mit Lock unter
-`vendor/flz-shared/flz-shared.lock.json`): `brstunden`, `brtop`,
-`flzcalendar`, `flzplaner`, `flzroom`, `flzurlaub`.
+`vendor/flz-shared/flz-shared.lock.json`): `brsprechstundenbuch`, `brstunden`,
+`brtop`, `flz_akut`, `flz_berichte`, `flz_dpa`, `flz_kapazitaet`,
+`flz_prognose`, `flzcalendar`, `flzplaner`, `flzroom`, `flzurlaub`,
+`flzrecruitment`, `flzbqplanung`, `flz_data_protection`,
+`flz_permission_matrix`.
+Davon konsumieren das Modul `AdminAccess` (ADR 0004): `brtop`,
+`flzcalendar` (nur Repository), `flzplaner`, `flzroom`, `flzurlaub`,
+`flzrecruitment`, `flzbqplanung`, `flz_data_protection`,
+`flz_permission_matrix`.
+Davon konsumieren das Modul `SuiteNavigation` (0.5.0): `brsprechstundenbuch`,
+`brstunden`, `flz_akut`, `flz_berichte`, `flz_dpa`, `flz_kapazitaet`,
+`flz_prognose`, `flzcalendar`, `flzplaner`, `flzroom`, `flzurlaub`,
+`flzrecruitment`, `flzbqplanung`, `flz_permission_matrix`.
 
 Änderungen an gemeinsamen UI-Komponenten dürfen die bewährte Bedienung dieser
 Verbraucher nicht unbemerkt verändern (Bedienungsbeständigkeit, siehe
