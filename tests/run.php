@@ -319,6 +319,12 @@ try {
         throw new RuntimeException('DemoAccountProvisioningService-Test fehlgeschlagen: ' . $demoStderr . $demoStdout);
     }
 
+    // Eigenständiger Prozess: eigene OCP-Stubs für IGroupManager/IGroup.
+    [$detectorStatus, $detectorStdout, $detectorStderr] = runProcess([PHP_BINARY, __DIR__ . '/br-role-group-detector-test.php'], $root);
+    if ($detectorStatus !== 0) {
+        throw new RuntimeException('BrRoleGroupDetector-Test fehlgeschlagen: ' . $detectorStderr . $detectorStdout);
+    }
+
     echo "flz_shared package and isolated bundle tests passed\n";
 } finally {
     removeTree($temporaryRoot);
