@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 - unreleased
+
+- PHP-Runtime: neuer Service `BrRoleGroupDetector` — kanonische Erkennung vorhandener
+  BR-Rollen-Gruppen (Mitglied/Vorsitz/Stellvertretung) über Namensmuster plus Priorität
+  für Vertragsgruppen (z. B. flz_organization-Identitätsgruppen). Apps sollen beim
+  Installieren/Erststart vorhandene passende Gruppen wiederverwenden statt Duplikate
+  anzulegen. Test `tests/br-role-group-detector-test.php`.
+
 ## 0.5.0 - unreleased
 
 - Browser-Paket 0.4.0: neues Modul `tabs.js` (`shared.ui.Tabs`: ARIA-Tablist mit
