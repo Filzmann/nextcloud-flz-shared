@@ -84,16 +84,15 @@ if (strpos($readOnly, 'id="x-full-access-history"') > strpos($readOnly, 'id="x-f
     throw new RuntimeException('status_position=after_table wird nicht eingehalten.');
 }
 
-// 7. Raw-Icon, Tabellen-Wrap-Attribute, Tabelle ohne class
+// 7. Einheitliches Close-Icon, Tabellen-Wrap-Attribute, Tabelle ohne class
 $custom = $render([
     'id_prefix' => 'x',
-    'close_icon_html' => '<span aria-hidden="true">×</span>',
     'table_class' => '',
     'table_wrap_extra_attrs' => ' tabindex="0" role="region"',
     'table_headers' => ['A'],
 ], false, true);
-if (!str_contains($custom, '<span aria-hidden="true">×</span>')) {
-    throw new RuntimeException('close_icon_html wird nicht raw uebernommen.');
+if (!str_contains($custom, 'title="Schließen">×</button>')) {
+    throw new RuntimeException('Close-Icon ist nicht einheitlich ×.');
 }
 if (!str_contains($custom, 'tabindex="0" role="region"><table>')) {
     throw new RuntimeException('table_wrap_extra_attrs/table_class="" werden nicht umgesetzt.');

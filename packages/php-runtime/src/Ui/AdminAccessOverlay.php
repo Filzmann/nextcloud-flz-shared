@@ -18,8 +18,7 @@ final class AdminAccessOverlay
      * @param array $config Texte und Schalter:
      *  - id_prefix (string, z. B. 'flz-planer')
      *  - title (string) Ueberschrift des Overlays
-     *  - close_label (string) aria-label/title des Schliessen-Buttons
-     *  - close_icon (string, default '×'), close_icon_html (string, raw, z. B. span-wrappedes Icon)
+     *  - close_label (string) aria-label/title des Schliessen-Buttons; das Icon ist einheitlich '×'
      *  - heading_level (2|3, default 2) fuer Titel, section_heading_level (default heading_level)
      *  - warning_paragraphs (string[]) HTML-freie Absaetze des Warnungsblocks
      *  - manage_heading (string)
@@ -49,7 +48,6 @@ final class AdminAccessOverlay
 
         $title = (string)($config['title'] ?? 'Zeitlich begrenzter Admin-Vollzugriff');
         $closeLabel = (string)($config['close_label'] ?? 'Schließen');
-        $closeIcon = (string)($config['close_icon'] ?? '×');
         $sectionClass = (string)($config['section_class'] ?? '');
         $buttonClass = (string)($config['button_class'] ?? 'primary');
         $headingLevel = (int)($config['heading_level'] ?? 2) === 3 ? 3 : 2;
@@ -76,7 +74,7 @@ final class AdminAccessOverlay
             . '<div class="flz-shared-overlay__head">'
             . '<h' . $headingLevel . ' id="' . $e($id('admin-access-overlay-title')) . '">' . $e($title) . '</h' . $headingLevel . '>'
             . '<button type="button" id="' . $e($id('admin-access-overlay-close')) . '"' . $closeButtonClassAttr . ' aria-label="' . $e($closeLabel) . '" title="' . $e($closeLabel) . '">'
-            . (isset($config['close_icon_html']) ? (string)$config['close_icon_html'] : $e($closeIcon)) . '</button>'
+            . '×</button>'
             . '</div>'
             . '<div class="flz-shared-overlay__content">';
 
