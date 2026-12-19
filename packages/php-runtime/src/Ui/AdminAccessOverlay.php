@@ -19,7 +19,8 @@ final class AdminAccessOverlay
      *  - id_prefix (string, z. B. 'flz-planer')
      *  - title (string) Ueberschrift des Overlays
      *  - close_label (string) aria-label/title des Schliessen-Buttons
-     *  - close_icon (string, default '×')
+     *  - close_icon (string, default '×'), close_icon_html (string, raw, z. B. span-wrappedes Icon)
+     *  - heading_level (2|3, default 2) fuer Titel, section_heading_level (default heading_level)
      *  - warning_paragraphs (string[]) HTML-freie Absaetze des Warnungsblocks
      *  - manage_heading (string)
      *  - manage_text (string)
@@ -30,7 +31,10 @@ final class AdminAccessOverlay
      *  - table_caption (string), table_headers (string[]), table_loading (string)
      *  - section_class, button_class, heading_level (2|3), extra_section_html (string, default '')
      *  - close_button_class (string, default ''), table_wrap_class (string, default 'flz-shared-overlay__table-wrap'),
-     *    table_class (string, default 'flz-shared-overlay__table'), section_extra_attrs (string, default '')
+     *    table_class (string, default 'flz-shared-overlay__table'; '' = ohne class-Attribut),
+     *    table_wrap_extra_attrs (string, raw, default ''), section_extra_attrs (string, default '')
+     *  - show_form / show_history (bool, default = $showManage) fuer getrennte Formular-/Historie-Schalter
+     *  - status_position ('before_table' default | 'after_table')
      * @param bool $showWarning zeigt den Warnungsblock
      * @param bool $showManage zeigt den Freigabebereich (Formular + Historie)
      */
@@ -46,19 +50,23 @@ final class AdminAccessOverlay
         $sectionClass = (string)($config['section_class'] ?? '');
         $buttonClass = (string)($config['button_class'] ?? 'primary');
         $headingLevel = (int)($config['heading_level'] ?? 2) === 3 ? 3 : 2;
+        $sectionHeadingLevel = (int)($config['section_heading_level'] ?? $headingLevel) === 3 ? 3 : 2;
         $sectionClassAttr = $sectionClass !== '' ? ' class="' . $e($sectionClass) . '"' : '';
         $buttonClassAttr = $buttonClass !== '' ? ' class="' . $e($buttonClass) . '"' : '';
         $closeButtonClass = (string)($config['close_button_class'] ?? '');
         $closeButtonClassAttr = $closeButtonClass !== '' ? ' class="' . $e($closeButtonClass) . '"' : '';
         $tableWrapClass = (string)($config['table_wrap_class'] ?? 'flz-shared-overlay__table-wrap');
         $tableClass = (string)($config['table_class'] ?? 'flz-shared-overlay__table');
+        $tableClassAttr = $tableClass !== '' ? ' class="' . $e($tableClass) . '"' : '';
+        $tableWrapExtraAttrs = (string)($config['table_wrap_extra_attrs'] ?? '');
         $sectionExtraAttrs = (string)($config['section_extra_attrs'] ?? '');
 
         $html = '<div id="' . $e($id('admin-access-overlay')) . '" class="flz-shared-overlay" hidden>'
             . '<div class="flz-shared-overlay__panel" role="dialog" aria-modal="true" aria-labelledby="' . $e($id('admin-access-overlay-title')) . '">'
             . '<div class="flz-shared-overlay__head">'
             . '<h' . $headingLevel . ' id="' . $e($id('admin-access-overlay-title')) . '">' . $e($title) . '</h' . $headingLevel . '>'
-            . '<button type="button" id="' . $e($id('admin-access-overlay-close')) . '"' . $closeButtonClassAttr . ' aria-label="' . $e($closeLabel) . '" title="' . $e($closeLabel) . '">' . $e($closeIcon) . '</button>'
+            . '<button type="button" id="' . $e($id('admin-access-overlay-close')) . '"' . $closeButtonClassAttr . ' aria-label="' . $e($closeLabel) . '" title="' . $e($closeLabel) . '">'
+            . (isset($config['close_icon_html']) ? (string)$config['close_icon_html'] : $e($closeIcon)) . '</button>'
             . '</div>'
             . '<div class="flz-shared-overlay__content">';
 
@@ -76,32 +84,48 @@ final class AdminAccessOverlay
         }
 
         if ($showManage) {
-            $html .= '<section id="' . $e($id('full-access')) . '"' . $sectionClassAttr . $sectionExtraAttrs . ' aria-labelledby="' . $e($id('full-access-heading')) . '">'
-                . '<h' . $headingLevel . ' id="' . $e($id('full-access-heading')) . '">' . $e((string)($config['manage_heading'] ?? 'Freigabesteuerung')) . '</h' . $headingLevel . '>'
-                . '<p>' . $e((string)($config['manage_text'] ?? '')) . '</p>'
-                . '<form id="' . $e($id('full-access-form')) . '">'
-                . '<label>' . $e((string)($config['field_uid_label'] ?? 'Admin-Benutzerkennung')) . ' <input name="targetUid" required maxlength="64" autocomplete="off"></label>'
-                . '<label>' . $e((string)($config['field_duration_label'] ?? 'Dauer'))
-                . '<select name="durationMinutes" required>';
-            foreach ((array)($config['duration_options'] ?? ['60' => '1 Stunde', '240' => '4 Stunden', '480' => '8 Stunden', '1440' => '24 Stunden']) as $value => $label) {
-                $html .= '<option value="' . $e((string)$value) . '">' . $e((string)$label) . '</option>';
-            }
-            $html .= '</select></label>'
-                . '<label><input id="' . $e($id('full-access-enabled')) . '" name="enabled" type="checkbox" required> ' . $e((string)($config['field_enabled_label'] ?? 'Vollzugriff für diesen Zeitraum aktivieren')) . '</label>'
-                . '<button type="submit"' . $buttonClassAttr . '>' . $e((string)($config['submit_label'] ?? 'Freigabe aktivieren')) . '</button>'
-                . '</form>'
-                . '<p id="' . $e($id((string)($config['status_id_suffix'] ?? 'full-access-status'))) . '" role="status" aria-live="polite"></p>'
-                . '<div class="' . $e($tableWrapClass) . '"><table class="' . $e($tableClass) . '">'
+            $showForm = (bool)($config['show_form'] ?? true);
+            $showHistory = (bool)($config['show_history'] ?? true);
+            $statusHtml = '<p id="' . $e($id((string)($config['status_id_suffix'] ?? 'full-access-status'))) . '" role="status" aria-live="polite"></p>';
+            $historyHtml = '<div class="' . $e($tableWrapClass) . '"' . $tableWrapExtraAttrs . '><table' . $tableClassAttr . '>'
                 . '<caption>' . $e((string)($config['table_caption'] ?? '')) . '</caption>'
                 . '<thead><tr>';
             foreach ((array)($config['table_headers'] ?? []) as $header) {
-                $html .= '<th>' . $e((string)$header) . '</th>';
+                $historyHtml .= '<th>' . $e((string)$header) . '</th>';
             }
             $colspan = max(1, count((array)($config['table_headers'] ?? [])));
-            $html .= '</tr></thead>'
+            $historyHtml .= '</tr></thead>'
                 . '<tbody id="' . $e($id((string)($config['history_tbody_id_suffix'] ?? 'full-access-history'))) . '"><tr><td colspan="' . $colspan . '">' . $e((string)($config['table_loading'] ?? '')) . '</td></tr></tbody>'
-                . '</table></div>'
-                . '</section>';
+                . '</table></div>';
+
+            $html .= '<section id="' . $e($id('full-access')) . '"' . $sectionClassAttr . $sectionExtraAttrs . ' aria-labelledby="' . $e($id('full-access-heading')) . '">'
+                . '<h' . $sectionHeadingLevel . ' id="' . $e($id('full-access-heading')) . '">' . $e((string)($config['manage_heading'] ?? 'Freigabesteuerung')) . '</h' . $sectionHeadingLevel . '>'
+                . '<p>' . $e((string)($config['manage_text'] ?? '')) . '</p>';
+            if ($showForm) {
+                $html .= '<form id="' . $e($id('full-access-form')) . '">'
+                    . '<label>' . $e((string)($config['field_uid_label'] ?? 'Admin-Benutzerkennung')) . ' <input name="targetUid" required maxlength="64" autocomplete="off"></label>'
+                    . '<label>' . $e((string)($config['field_duration_label'] ?? 'Dauer'))
+                    . '<select name="durationMinutes" required>';
+                foreach ((array)($config['duration_options'] ?? ['60' => '1 Stunde', '240' => '4 Stunden', '480' => '8 Stunden', '1440' => '24 Stunden']) as $value => $label) {
+                    $html .= '<option value="' . $e((string)$value) . '">' . $e((string)$label) . '</option>';
+                }
+                $html .= '</select></label>'
+                    . '<label><input id="' . $e($id('full-access-enabled')) . '" name="enabled" type="checkbox" required> ' . $e((string)($config['field_enabled_label'] ?? 'Vollzugriff für diesen Zeitraum aktivieren')) . '</label>'
+                    . '<button type="submit"' . $buttonClassAttr . '>' . $e((string)($config['submit_label'] ?? 'Freigabe aktivieren')) . '</button>'
+                    . '</form>';
+            }
+            if (($config['status_position'] ?? 'before_table') === 'after_table') {
+                if ($showHistory) {
+                    $html .= $historyHtml;
+                }
+                $html .= $statusHtml;
+            } else {
+                $html .= $statusHtml;
+                if ($showHistory) {
+                    $html .= $historyHtml;
+                }
+            }
+            $html .= '</section>';
         }
 
         $extra = (string)($config['extra_section_html'] ?? '');

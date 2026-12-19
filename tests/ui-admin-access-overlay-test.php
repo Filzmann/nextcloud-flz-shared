@@ -69,4 +69,34 @@ if (!str_contains($h3, '<h3 id="x-full-access-heading">') || !str_contains($h3, 
     throw new RuntimeException('heading_level/section_extra_attrs werden nicht uebernommen.');
 }
 
+// 5. Getrennte Ueberschriften-Level fuer Titel und Section
+$mixed = $render(['id_prefix' => 'x', 'heading_level' => 2, 'section_heading_level' => 3], false, true);
+if (!str_contains($mixed, '<h2 id="x-admin-access-overlay-title">') || !str_contains($mixed, '<h3 id="x-full-access-heading">')) {
+    throw new RuntimeException('section_heading_level wird nicht unabhaengig vom Titel-Level uebernommen.');
+}
+
+// 6. Getrennte Schalter fuer Formular und Historie, Status nach der Tabelle
+$readOnly = $render(['id_prefix' => 'x', 'show_form' => false, 'status_position' => 'after_table', 'table_headers' => ['A']], false, true);
+if (str_contains($readOnly, '<form') || !str_contains($readOnly, 'id="x-full-access-history"')) {
+    throw new RuntimeException('show_form/show_history schalten nicht scharf.');
+}
+if (strpos($readOnly, 'id="x-full-access-history"') > strpos($readOnly, 'id="x-full-access-status"')) {
+    throw new RuntimeException('status_position=after_table wird nicht eingehalten.');
+}
+
+// 7. Raw-Icon, Tabellen-Wrap-Attribute, Tabelle ohne class
+$custom = $render([
+    'id_prefix' => 'x',
+    'close_icon_html' => '<span aria-hidden="true">×</span>',
+    'table_class' => '',
+    'table_wrap_extra_attrs' => ' tabindex="0" role="region"',
+    'table_headers' => ['A'],
+], false, true);
+if (!str_contains($custom, '<span aria-hidden="true">×</span>')) {
+    throw new RuntimeException('close_icon_html wird nicht raw uebernommen.');
+}
+if (!str_contains($custom, 'tabindex="0" role="region"><table>')) {
+    throw new RuntimeException('table_wrap_extra_attrs/table_class="" werden nicht umgesetzt.');
+}
+
 echo "ui-admin-access-overlay-test: OK\n";
