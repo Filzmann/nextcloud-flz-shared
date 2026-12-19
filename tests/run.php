@@ -61,6 +61,9 @@ try {
         'php/src/AdminAccess/TemporaryAdminAccessController.php',
         'php/src/SuiteNavigation/SuiteMenuReader.php',
         'php/src/SuiteNavigation/StandaloneNavigationListener.php',
+        'php/src/Event/DemoContentStateChangedEvent.php',
+        'php/src/DemoContent/DemoContentPackInterface.php',
+        'php/src/Service/DemoAccountProvisioningService.php',
         'browser/api-client.js',
         'browser/model.js',
         'browser/repository.js',
@@ -327,6 +330,13 @@ try {
     [$detectorStatus, $detectorStdout, $detectorStderr] = runProcess([PHP_BINARY, __DIR__ . '/br-role-group-detector-test.php'], $root);
     if ($detectorStatus !== 0) {
         throw new RuntimeException('BrRoleGroupDetector-Test fehlgeschlagen: ' . $detectorStderr . $detectorStdout);
+    }
+
+    // Eigenständiger Prozess: Provider-Contract-Tests für den Demo-Content-Vertrag V1
+    // (Event, Pack-Interface, DemoAccountProvisioningService::cleanup inkl. Negativfälle).
+    [$demoContentStatus, $demoContentStdout, $demoContentStderr] = runProcess([PHP_BINARY, __DIR__ . '/demo-content-contract-test.php'], $root);
+    if ($demoContentStatus !== 0) {
+        throw new RuntimeException('Demo-Content-Contract-Test fehlgeschlagen: ' . $demoContentStderr . $demoContentStdout);
     }
 
     echo "flz_shared package and isolated bundle tests passed\n";

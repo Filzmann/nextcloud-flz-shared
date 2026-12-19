@@ -18,12 +18,22 @@ use RuntimeException;
  * Suite-weite Demokonten werden packübergreifend wiederverwendet: Die Registrierung liegt in der gemeinsamen
  * Suite-Registry (AppConfig von SUITE_REGISTRY_APP_ID). Frühere pro-Pack-Registries (AppConfig des jeweiligen
  * ownerAppId) bleiben lesend kompatibel und werden beim Schreiben in die gemeinsame Registry überführt.
+ * Die Registry ist rückwärtskompatibel um createdGroups je ownerAppId erweitert (reservierter Schlüssel
+ * CREATED_GROUPS_KEY): cleanup() entfernt nur Demokonten und Demo-Gruppen, die genau diesem Owner zugeordnet
+ * sind; Fremdkonten und nicht registrierte Gruppen werden niemals angefasst.
  */
 final class DemoAccountProvisioningService {
     /** Feste App-ID der gemeinsamen Suite-Demokonto-Registry. */
     public const SUITE_REGISTRY_APP_ID = 'flz-suite-demo';
 
     private const REGISTRY_KEY = 'demo_account_registry';
+
+    /**
+     * Reservierter Registry-Schlüssel für die pro Owner registrierten Demo-Gruppen
+     * (Format: array<ownerAppId, list<gid>>). Kollidiert nie mit einer UID, weil
+     * normalizeFixtures() diese UID ablehnt.
+     */
+    public const CREATED_GROUPS_KEY = '__created_groups__';
 
     public function __construct(
         private IUserManager $users,
@@ -88,6 +98,11 @@ final class DemoAccountProvisioningService {
             }
             $knownGroups[$groupId] = $group;
             $createdGroups++;
+            $registeredGroups = $registry[self::CREATED_GROUPS_KEY][$ownerAppId] ?? [];
+            if (!in_array($groupId, $registeredGroups, true)) {
+                $registeredGroups[] = $groupId;
+            }
+            $registry[self::CREATED_GROUPS_KEY][$ownerAppId] = $registeredGroups;
         }
 
         $createdUsers = 0;
@@ -118,7 +133,114 @@ final class DemoAccountProvisioningService {
             }
         }
 
+        // Gemeinsame Registry abschließend schreiben: persistiert auch die
+        // registrierten createdGroups, wenn keine neuen Konten angelegt wurden.
+        $this->saveRegistry($ownerAppId, $registry);
+
         return compact('createdUsers', 'reusedUsers', 'createdGroups');
+    }
+
+    /**
+     * Entfernt NUR die in der Suite-Registry diesem ownerAppId zugeordneten Demokonten
+     * (User löschen + Registry-Eintrag entfernen). Gruppen werden nur entfernt, wenn
+     * sie danach leer sind UND als Demo-Gruppe des Packs registriert sind
+     * (createdGroups des Owners); nicht-leere Gruppen bleiben mitsamt ihrem
+     * Registry-Eintrag erhalten, damit ein späteres cleanup sie erneut prüfen kann.
+     * Fremdkonten und nicht registrierte Gruppen werden niemals angefasst.
+     * Vor jeder Mutation läuft ein Preflight wie bei provision(): beschädigte
+     * Registry, Backend-Wechsel oder schreibgeschützte Demo-Gruppen brechen ab, ohne
+     * etwas verändert zu haben.
+     *
+     * @return array{deletedUsers:int, deletedGroups:int, keptGroups:list<string>}
+     */
+    public function cleanup(string $ownerAppId): array {
+        $ownerAppId = trim($ownerAppId);
+        if ($ownerAppId === '') throw new InvalidArgumentException('Die Demo-App-ID fehlt.');
+
+        $registry = $this->registry($ownerAppId);
+
+        $ownedUids = [];
+        foreach ($registry as $uid => $entry) {
+            if ($uid === self::CREATED_GROUPS_KEY) continue;
+            if (($entry['ownerAppId'] ?? null) === $ownerAppId) $ownedUids[] = (string)$uid;
+        }
+        $ownedGroupIds = [];
+        foreach ($registry[self::CREATED_GROUPS_KEY][$ownerAppId] ?? [] as $gid) {
+            if (is_string($gid) && $gid !== '') $ownedGroupIds[$gid] = true;
+        }
+
+        // Preflight vor jeder Mutation.
+        $usersToDelete = [];
+        $orphanUids = [];
+        foreach ($ownedUids as $uid) {
+            $user = $this->users->get($uid);
+            if ($user === null) {
+                $orphanUids[] = $uid;
+                continue;
+            }
+            $backend = $registry[$uid]['backendClass'] ?? null;
+            if ($backend !== $user->getBackendClassName()) {
+                throw new RuntimeException("Das registrierte Demokonto {$uid} verwendet inzwischen ein anderes Benutzer-Backend. Es wurde nichts verändert.");
+            }
+            $usersToDelete[$uid] = $user;
+        }
+        $groupsToInspect = [];
+        foreach (array_keys($ownedGroupIds) as $gid) {
+            $group = $this->groups->get($gid);
+            if ($group === null) continue;
+            if (!$group->canRemoveUser()) {
+                throw new RuntimeException("Die Demogruppe {$gid} ist schreibgeschützt. Das Cleanup wurde vor der ersten Änderung abgebrochen.");
+            }
+            $groupsToInspect[$gid] = $group;
+        }
+
+        // Mutationen: zuerst die eigenen Demokonten aus den registrierten
+        // Demo-Gruppen nehmen und löschen, dann die leer gewordenen Gruppen.
+        $deletedUsers = 0;
+        foreach ($usersToDelete as $uid => $user) {
+            foreach ($groupsToInspect as $group) {
+                if ($group->inGroup($user)) $group->removeUser($user);
+            }
+            if (!$user->delete()) {
+                throw new RuntimeException("Das Demokonto {$uid} konnte nicht gelöscht werden.");
+            }
+            unset($registry[$uid]);
+            $deletedUsers++;
+        }
+        foreach ($orphanUids as $uid) unset($registry[$uid]);
+
+        $deletedGroups = 0;
+        $keptGroups = [];
+        $remainingGroups = [];
+        foreach (array_keys($ownedGroupIds) as $gid) {
+            $group = $this->groups->get($gid);
+            if ($group === null) continue;
+            if (count($group->getUsers()) > 0) {
+                $keptGroups[] = $gid;
+                $remainingGroups[] = $gid;
+                continue;
+            }
+            if (!$group->delete()) {
+                throw new RuntimeException("Die leere Demogruppe {$gid} konnte nicht entfernt werden.");
+            }
+            $deletedGroups++;
+        }
+        if ($remainingGroups === []) {
+            unset($registry[self::CREATED_GROUPS_KEY][$ownerAppId]);
+        } else {
+            $registry[self::CREATED_GROUPS_KEY][$ownerAppId] = $remainingGroups;
+        }
+        if (($registry[self::CREATED_GROUPS_KEY] ?? []) === []) unset($registry[self::CREATED_GROUPS_KEY]);
+
+        $this->saveRegistry($ownerAppId, $registry);
+        // Frühere pro-Pack-Registry des Owners entfernen, damit ihre Einträge
+        // nicht erneut in die gemeinsame Registry eingelesen werden.
+        if ($ownerAppId !== self::SUITE_REGISTRY_APP_ID
+            && $this->config->getValueString($ownerAppId, self::REGISTRY_KEY, '') !== '') {
+            $this->config->deleteKey($ownerAppId, self::REGISTRY_KEY);
+        }
+
+        return ['deletedUsers' => $deletedUsers, 'deletedGroups' => $deletedGroups, 'keptGroups' => $keptGroups];
     }
 
     public function removeRegistryEntry(string $ownerAppId, string $uid): void {
@@ -128,11 +250,12 @@ final class DemoAccountProvisioningService {
         $this->saveRegistry($ownerAppId, $registry);
     }
 
-    /** @param array<string,array{ownerAppId:string,backendClass:string}> $registry @return array<string,array{ownerAppId:string,backendClass:string}> */
+    /** @param array<string,mixed> $registry @return array<string,mixed> */
     private function withoutOrphans(array $registry): array {
         $cleaned = $registry;
         foreach (array_keys($registry) as $uid) {
-            if ($this->users->get($uid) === null) unset($cleaned[$uid]);
+            if ($uid === self::CREATED_GROUPS_KEY) continue;
+            if ($this->users->get((string)$uid) === null) unset($cleaned[$uid]);
         }
         return $cleaned;
     }
@@ -149,6 +272,7 @@ final class DemoAccountProvisioningService {
                 is_array($fixture['groups'] ?? null) ? $fixture['groups'] : [],
             ))));
             if ($uid === '' || $displayName === '') throw new InvalidArgumentException('UID und Anzeigename eines Demokontos sind erforderlich.');
+            if ($uid === self::CREATED_GROUPS_KEY) throw new InvalidArgumentException('Die UID ' . self::CREATED_GROUPS_KEY . ' ist reserviert.');
             $result[] = ['uid' => $uid, 'displayName' => $displayName, 'groups' => $groups];
         }
         return $result;
@@ -157,32 +281,69 @@ final class DemoAccountProvisioningService {
     /**
      * Gemeinsame Suite-Registry, gemergt mit der früheren pro-Pack-Registry
      * des aufrufenden Owners (lesend kompatibel, Schreiben nur gemeinsam).
+     * createdGroups-Einträge beider Quellen werden je Owner zusammengeführt.
      *
-     * @return array<string,array{ownerAppId:string,backendClass:string}>
+     * @return array<string,mixed>
      */
     private function registry(string $ownerAppId): array {
         $merged = $this->readRegistry(self::SUITE_REGISTRY_APP_ID);
         if ($ownerAppId !== self::SUITE_REGISTRY_APP_ID) {
             foreach ($this->readRegistry($ownerAppId) as $uid => $entry) {
+                if ($uid === self::CREATED_GROUPS_KEY) {
+                    foreach ((array)$entry as $owner => $gids) {
+                        foreach ((array)$gids as $gid) {
+                            if (is_string($gid) && !in_array($gid, $merged[self::CREATED_GROUPS_KEY][$owner] ?? [], true)) {
+                                $merged[self::CREATED_GROUPS_KEY][$owner][] = $gid;
+                            }
+                        }
+                    }
+                    continue;
+                }
                 $merged[$uid] ??= $entry;
             }
         }
         return $merged;
     }
 
-    /** @return array<string,array{ownerAppId:string,backendClass:string}> */
+    /** @return array<string,mixed> */
     private function readRegistry(string $appId): array {
         $raw = $this->config->getValueString($appId, self::REGISTRY_KEY, '');
         if ($raw === '') return [];
         try {
             $decoded = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
-            return is_array($decoded) ? $decoded : [];
         } catch (\Throwable) {
             throw new RuntimeException('Die Registrierung der Demokonten ist beschädigt. Es wurde nichts verändert.');
         }
+        if (!is_array($decoded)) {
+            throw new RuntimeException('Die Registrierung der Demokonten ist beschädigt. Es wurde nichts verändert.');
+        }
+        foreach ($decoded as $uid => $entry) {
+            if ($uid === self::CREATED_GROUPS_KEY) {
+                if (!is_array($entry)) {
+                    throw new RuntimeException('Die Registrierung der Demokonten ist beschädigt. Es wurde nichts verändert.');
+                }
+                foreach ($entry as $owner => $gids) {
+                    if (!is_string($owner) || !is_array($gids)) {
+                        throw new RuntimeException('Die Registrierung der Demokonten ist beschädigt. Es wurde nichts verändert.');
+                    }
+                    foreach ($gids as $gid) {
+                        if (!is_string($gid)) {
+                            throw new RuntimeException('Die Registrierung der Demokonten ist beschädigt. Es wurde nichts verändert.');
+                        }
+                    }
+                }
+                continue;
+            }
+            if (!is_array($entry)
+                || !is_string($entry['ownerAppId'] ?? null)
+                || !is_string($entry['backendClass'] ?? null)) {
+                throw new RuntimeException('Die Registrierung der Demokonten ist beschädigt. Es wurde nichts verändert.');
+            }
+        }
+        return $decoded;
     }
 
-    /** @param array<string,array{ownerAppId:string,backendClass:string}> $registry */
+    /** @param array<string,mixed> $registry */
     private function saveRegistry(string $ownerAppId, array $registry): void {
         unset($ownerAppId);
         $this->config->setValueString(
