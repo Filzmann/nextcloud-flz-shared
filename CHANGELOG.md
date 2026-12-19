@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 - unreleased
+
+- PHP-Runtime: neues Modul `Html` mit `AllowlistHtmlSanitizer` (Kategorie A nach
+  ADR-0001: zwei semantisch gleiche Consumer — flzbqplanung Mail-Template Z63,
+  flzibf Kurzbeschreibung). Strikte Tag-Allowlist; alle Attribute außer `a[href]`
+  (nur http/https/mailto), Event-Handler, `style` sowie `script`-/`style`-Inhalte
+  werden entfernt. Byte-gleiche Ausgabe zur bisherigen app-lokalen
+  Implementierung `IbfHtmlSanitizer` (Vergleich über 18 Inputs inkl.
+  manipuliertem HTML). Charakterisierender Contract-Test
+  `tests/allowlist-html-sanitizer-test.php` (Golden-Ausgaben + Negativfälle).
+
 ## 0.6.0 - unreleased
 
 - PHP-Runtime: neuer Service `BrRoleGroupDetector` — kanonische Erkennung vorhandener
