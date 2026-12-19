@@ -56,6 +56,7 @@ try {
         'php/src/Service/AppLogger.php',
         'php/src/AdminAccess/TemporaryAdminAccessService.php',
         'php/src/Html/AllowlistHtmlSanitizer.php',
+        'php/src/Ui/AdminAccessOverlay.php',
         'php/src/AdminAccess/DbTemporaryAdminAccessRepository.php',
         'php/src/AdminAccess/TemporaryAdminAccessController.php',
         'php/src/SuiteNavigation/SuiteMenuReader.php',
@@ -314,6 +315,7 @@ try {
     require __DIR__ . '/admin-access-test.php';
     require __DIR__ . '/suite-navigation-test.php';
     require __DIR__ . '/allowlist-html-sanitizer-test.php';
+    require __DIR__ . '/ui-admin-access-overlay-test.php';
 
     // Eigenständiger Prozess: eigene OCP-Stubs für IUserManager/IGroupManager/IAppConfig.
     [$demoStatus, $demoStdout, $demoStderr] = runProcess([PHP_BINARY, __DIR__ . '/demo-account-provisioning-test.php'], $root);
