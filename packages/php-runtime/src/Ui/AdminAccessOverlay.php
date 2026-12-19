@@ -64,8 +64,13 @@ final class AdminAccessOverlay
 
         if ($showWarning) {
             $html .= '<div class="flz-shared-overlay__warning">';
-            foreach ((array)($config['warning_paragraphs'] ?? []) as $paragraph) {
-                $html .= '<p>' . $e((string)$paragraph) . '</p>';
+            if (isset($config['warning_html'])) {
+                // App-konstantes Markup (z. B. <strong>-Auszeichnung) wird 1:1 uebernommen.
+                $html .= (string)$config['warning_html'];
+            } else {
+                foreach ((array)($config['warning_paragraphs'] ?? []) as $paragraph) {
+                    $html .= '<p>' . $e((string)$paragraph) . '</p>';
+                }
             }
             $html .= '</div>';
         }
