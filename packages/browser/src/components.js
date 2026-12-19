@@ -17,7 +17,15 @@
         '.flz-details summary:focus-visible{outline:3px solid var(--color-primary-element);outline-offset:2px;}',
         '.flz-buttonset{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;}',
         '.flz-box{border:1px solid var(--color-border);border-radius:var(--border-radius,6px);padding:12px;background:var(--color-main-background);}',
+        '.flz-icon-btn{display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;}',
+        '.flz-icon-btn:focus-visible{outline:3px solid var(--color-primary-element);outline-offset:2px;}',
+        '.flz-icon-btn--danger:hover,.flz-icon-btn--danger:focus-visible{color:var(--color-error);}',
     ].join('\n');
+
+    // Konforme Icon-Benennung: Nextcloud-Core-Klassen "icon icon-<name>".
+    // Erlaubte Aktions-Icons (kanonische Menge, form follows function):
+    const ICONS = ['add', 'checkmark', 'delete', 'rename', 'info', 'close', 'user', 'calendar-dark', 'search', 'arrow-previous', 'arrow-next'];
+
 
     function injectComponentStyles() {
         if (typeof document === 'undefined' || !document.head || !document.createElement || !document.getElementById) {
@@ -35,6 +43,7 @@
     shared.components = {
         styleId: COMPONENTS_STYLE_ID,
         css: COMPONENTS_CSS,
+        icons: ICONS,
         inject: injectComponentStyles,
     };
     injectComponentStyles();

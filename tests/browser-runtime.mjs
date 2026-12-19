@@ -96,8 +96,11 @@ if (!shared?.ui?.Overlay || !shared?.ui?.AdminAccessOverlay) {
 if (!shared?.appShell?.css || !shared.appShell.css.includes('.flz-app-shell') || !shared.appShell.css.includes('.flz-tabs')) {
     throw new Error('Das isolierte Browser-Bundle stellt kein App-Shell-/Tab-Basis-CSS bereit.');
 }
-if (!shared?.components?.css || !shared.components.css.includes('.flz-table') || !shared.components.css.includes('.flz-details') || !shared.components.css.includes('.flz-buttonset') || !shared.components.css.includes('.flz-box')) {
+if (!shared?.components?.css || !shared.components.css.includes('.flz-table') || !shared.components.css.includes('.flz-details') || !shared.components.css.includes('.flz-buttonset') || !shared.components.css.includes('.flz-box') || !shared.components.css.includes('.flz-icon-btn')) {
     throw new Error('Das isolierte Browser-Bundle stellt kein Komponenten-Basis-CSS bereit.');
+}
+if (!Array.isArray(shared?.components?.icons) || !shared.components.icons.includes('add') || !shared.components.icons.includes('delete') || !shared.components.icons.includes('checkmark')) {
+    throw new Error('Das Komponenten-Bundle stellt keine konforme Icon-Namen-Menge bereit.');
 }
 if ('LocalBase' in window) {
     throw new Error('Das Browser-Bundle erzeugt weiterhin ein window.LocalBase-Global.');
