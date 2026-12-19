@@ -81,7 +81,7 @@ const context = vm.createContext({
     window,
 });
 
-for (const file of ['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js', 'l10n.js', 'pdfjs-loader.js', 'tabs.js', 'app-shell.js']) {
+for (const file of ['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js', 'l10n.js', 'pdfjs-loader.js', 'tabs.js', 'app-shell.js', 'components.js']) {
     const source = readFileSync(resolve(browserRoot, file), 'utf8');
     vm.runInContext(source, context, { filename: file });
 }
@@ -95,6 +95,9 @@ if (!shared?.ui?.Overlay || !shared?.ui?.AdminAccessOverlay) {
 }
 if (!shared?.appShell?.css || !shared.appShell.css.includes('.flz-app-shell') || !shared.appShell.css.includes('.flz-tabs')) {
     throw new Error('Das isolierte Browser-Bundle stellt kein App-Shell-/Tab-Basis-CSS bereit.');
+}
+if (!shared?.components?.css || !shared.components.css.includes('.flz-table') || !shared.components.css.includes('.flz-details') || !shared.components.css.includes('.flz-buttonset') || !shared.components.css.includes('.flz-box')) {
+    throw new Error('Das isolierte Browser-Bundle stellt kein Komponenten-Basis-CSS bereit.');
 }
 if ('LocalBase' in window) {
     throw new Error('Das Browser-Bundle erzeugt weiterhin ein window.LocalBase-Global.');
@@ -212,6 +215,10 @@ if (overlayStyles.length !== 1) {
 }
 if (appShellStyles.length !== 1 || !appShellStyles[0].textContent.includes('.flz-tabs')) {
     throw new Error('Die App-Shell-Styles werden nicht genau einmal injiziert.');
+}
+const componentStyles = appendedStyles.filter((node) => node.textContent.includes('.flz-table'));
+if (componentStyles.length !== 1 || !componentStyles[0].textContent.includes('.flz-box')) {
+    throw new Error('Die Komponenten-Styles werden nicht genau einmal injiziert.');
 }
 await elements['trig'].listeners.click[0]({ target: elements['trig'] });
 if (elements['ov'].hidden !== false || elements['trig'].getAttribute('aria-expanded') !== 'true' || !elements['close'].focused || opened !== 1) {
