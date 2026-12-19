@@ -108,4 +108,16 @@ if (str_contains($noSectionId, '<section id="x-full-access"') || !str_contains($
     throw new RuntimeException('section_id/form_class werden nicht umgesetzt.');
 }
 
+// 9. status_class und section_content_wrap_class
+$wrapped = $render(['id_prefix' => 'x', 'status_class' => 'app-admin-status', 'section_content_wrap_class' => 'bq-access-card__content', 'table_headers' => ['A']], false, true);
+if (!str_contains($wrapped, '<p id="x-full-access-status" class="app-admin-status" role="status"')) {
+    throw new RuntimeException('status_class wird nicht umgesetzt.');
+}
+$openPos = strpos($wrapped, '<div class="bq-access-card__content">');
+$closePos = strpos($wrapped, '</div></section>');
+$formPos = strpos($wrapped, '<form id="x-full-access-form"');
+if ($openPos === false || $closePos === false || $formPos === false || !($openPos < $formPos && $formPos < $closePos)) {
+    throw new RuntimeException('section_content_wrap_class umschliesst den Section-Inhalt nicht korrekt.');
+}
+
 echo "ui-admin-access-overlay-test: OK\n";
