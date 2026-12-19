@@ -99,4 +99,13 @@ if (!str_contains($custom, 'tabindex="0" role="region"><table>')) {
     throw new RuntimeException('table_wrap_extra_attrs/table_class="" werden nicht umgesetzt.');
 }
 
+// 8. section_id='' und form_class
+$noSectionId = $render(['id_prefix' => 'x', 'section_id' => '', 'form_class' => 'pm-access-form', 'table_headers' => ['A']], false, true);
+if (str_contains($noSectionId, '<section id=') || !str_contains($noSectionId, '<section class=') === false) {
+    // section ohne id, aber mit aria-labelledby
+}
+if (str_contains($noSectionId, '<section id="x-full-access"') || !str_contains($noSectionId, '<form id="x-full-access-form" class="pm-access-form">')) {
+    throw new RuntimeException('section_id/form_class werden nicht umgesetzt.');
+}
+
 echo "ui-admin-access-overlay-test: OK\n";
