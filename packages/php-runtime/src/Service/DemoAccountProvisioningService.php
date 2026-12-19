@@ -20,7 +20,9 @@ use RuntimeException;
  * ownerAppId) bleiben lesend kompatibel und werden beim Schreiben in die gemeinsame Registry überführt.
  * Die Registry ist rückwärtskompatibel um createdGroups je ownerAppId erweitert (reservierter Schlüssel
  * CREATED_GROUPS_KEY): cleanup() entfernt nur Demokonten und Demo-Gruppen, die genau diesem Owner zugeordnet
- * sind; Fremdkonten und nicht registrierte Gruppen werden niemals angefasst.
+ * sind — Demo-Gruppen auch dann, wenn nach dem Entfernen der eigenen Demokonten nur noch registrierte
+ * (synthetische) Demokonten anderer Packs Mitglied sind; Fremdkonten und nicht registrierte Gruppen werden
+ * niemals angefasst.
  */
 final class DemoAccountProvisioningService {
     /** Feste App-ID der gemeinsamen Suite-Demokonto-Registry. */
@@ -142,10 +144,13 @@ final class DemoAccountProvisioningService {
 
     /**
      * Entfernt NUR die in der Suite-Registry diesem ownerAppId zugeordneten Demokonten
-     * (User löschen + Registry-Eintrag entfernen). Gruppen werden nur entfernt, wenn
-     * sie danach leer sind UND als Demo-Gruppe des Packs registriert sind
-     * (createdGroups des Owners); nicht-leere Gruppen bleiben mitsamt ihrem
-     * Registry-Eintrag erhalten, damit ein späteres cleanup sie erneut prüfen kann.
+     * (User löschen + Registry-Eintrag entfernen). Als Demo-Gruppe des Packs registrierte
+     * Gruppen (createdGroups des Owners) werden entfernt, wenn nach dem Entfernen der
+     * eigenen Demokonten ALLE verbleibenden Mitglieder in der Suite-Registry registrierte
+     * (synthetische) Demokonten sind — gleich welchen Owners; leere Gruppen eingeschlossen.
+     * Enthält eine registrierte Demo-Gruppe mindestens ein nicht registriertes
+     * (nicht-synthetisches) Mitglied, bleibt sie mitsamt ihrem Registry-Eintrag erhalten
+     * (keptGroups), damit ein späteres cleanup sie erneut prüfen kann.
      * Fremdkonten und nicht registrierte Gruppen werden niemals angefasst.
      * Vor jeder Mutation läuft ein Preflight wie bei provision(): beschädigte
      * Registry, Backend-Wechsel oder schreibgeschützte Demo-Gruppen brechen ab, ohne
@@ -215,13 +220,13 @@ final class DemoAccountProvisioningService {
         foreach (array_keys($ownedGroupIds) as $gid) {
             $group = $this->groups->get($gid);
             if ($group === null) continue;
-            if (count($group->getUsers()) > 0) {
+            if (!$this->hasOnlySyntheticMembers($group, $registry)) {
                 $keptGroups[] = $gid;
                 $remainingGroups[] = $gid;
                 continue;
             }
             if (!$group->delete()) {
-                throw new RuntimeException("Die leere Demogruppe {$gid} konnte nicht entfernt werden.");
+                throw new RuntimeException("Die Demogruppe {$gid} ohne nicht-synthetische Mitglieder konnte nicht entfernt werden.");
             }
             $deletedGroups++;
         }
@@ -248,6 +253,23 @@ final class DemoAccountProvisioningService {
         if (!array_key_exists($uid, $registry)) return;
         unset($registry[$uid]);
         $this->saveRegistry($ownerAppId, $registry);
+    }
+
+    /**
+     * True, wenn ALLE verbleibenden Mitglieder der Gruppe in der Suite-Registry als
+     * Demokonto registriert sind (synthetisch — gleich welchen Owners). Ein einziges
+     * nicht registriertes (nicht-synthetisches) Mitglied macht die Gruppe schützenswert.
+     * Die reservierte UID kann nie Mitglied sein (normalizeFixtures() lehnt sie ab).
+     *
+     * @param array<string,mixed> $registry
+     */
+    private function hasOnlySyntheticMembers(IGroup $group, array $registry): bool {
+        foreach ($group->getUsers() as $member) {
+            if (!is_array($registry[$member->getUID()] ?? null)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** @param array<string,mixed> $registry @return array<string,mixed> */

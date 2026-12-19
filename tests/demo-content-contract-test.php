@@ -9,9 +9,13 @@ declare(strict_types=1);
 //  - DemoAccountProvisioningService::cleanup(string $ownerAppId): array
 // Invarianten: cleanup entfernt NUR Demokonten, die in der Suite-Registry
 // (AppConfig 'flz-suite-demo', Key 'demo_account_registry') genau diesem ownerAppId
-// zugeordnet sind, plus als Demo-Gruppe des Packs registrierte Gruppen, sofern sie
-// danach leer sind. Fremdkonten und nicht registrierte Gruppen werden niemals
-// angefasst. Vor jeder Mutation läuft ein Preflight wie bei provision().
+// zugeordnet sind, plus als Demo-Gruppe des Packs registrierte Gruppen, sofern nach
+// dem Entfernen der eigenen Demokonten keine nicht-synthetischen Mitglieder mehr
+// verbleiben — d.h. alle restlichen Mitglieder in der Suite-Registry registrierte
+// (synthetische) Demokonten sind (gleich welchen Owners). Enthält eine registrierte
+// Demo-Gruppe mindestens ein nicht registriertes Mitglied, bleibt sie erhalten
+// (keptGroups). Fremdkonten und nicht registrierte Gruppen werden niemals angefasst.
+// Vor jeder Mutation läuft ein Preflight wie bei provision().
 
 namespace OCP\EventDispatcher {
     if (!class_exists(Event::class)) {
@@ -413,6 +417,67 @@ namespace {
     $registry = dcRegistry($config);
     dcAssert(!isset($registry['flz-demo-old']), 'Suite-Registry enthält das Legacy-Konto nicht mehr');
     dcAssert(($registry['__created_groups__']['flz-legacy-demo'] ?? null) === null, 'Legacy-createdGroups des Owners sind entfernt');
+
+    // --- 10: cleanup() entfernt Demo-Gruppen ohne nicht-synthetische Mitglieder (DC-01-Erweiterung) ---
+    // Eine dem Owner registrierte Demo-Gruppe wird gelöscht, wenn nach dem Entfernen der
+    // eigenen Demokonten ALLE verbleibenden Mitglieder in der Suite-Registry registrierte
+    // (synthetische) Demokonten sind — gleich welchen Owners. Enthält sie mindestens ein
+    // nicht registriertes Mitglied, bleibt sie erhalten (keptGroups). Nicht registrierte
+    // Gruppen werden niemals angefasst.
+    $users = new FakeUserManager();
+    $groups = new FakeGroupManager();
+    $users->groups = $groups;
+    $config = new FakeAppConfig();
+    $service = new DemoAccountProvisioningService($users, $groups, $config);
+
+    // Pack A legt zwei Konten und drei Gruppen an (pack-a-shared wird mit Pack B geteilt).
+    $service->provision('flz-pack-a', [
+        ['uid' => 'flz-a1', 'displayName' => 'A1', 'groups' => ['pack-a-solo', 'pack-a-shared', 'pack-a-mixed']],
+        ['uid' => 'flz-a2', 'displayName' => 'A2', 'groups' => ['pack-a-shared']],
+    ]);
+    // Pack B nutzt die bestehende Gruppe pack-a-shared mit seinem registrierten Konto flz-b1.
+    $service->provision('flz-pack-b', [
+        ['uid' => 'flz-b1', 'displayName' => 'B1', 'groups' => ['pack-a-shared']],
+    ]);
+    // Fremd-User (nicht in der Registry) als Mitglied von pack-a-mixed.
+    $users->addExisting(new FakeUser('real-user'));
+    $groups->get('pack-a-mixed')->addUser($users->users['real-user']);
+    // Leere, aber dem Owner registrierte Demo-Gruppe pack-a-empty.
+    $groups->createGroup('pack-a-empty');
+    $registry = dcRegistry($config);
+    $registry['__created_groups__']['flz-pack-a'][] = 'pack-a-empty';
+    $config->setValueString('flz-suite-demo', 'demo_account_registry', json_encode($registry, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    // Nicht registrierte Gruppe mit Demo-Namen (mit synthetischem Mitglied).
+    $groups->createGroup('demo-lookalike');
+    $groups->get('demo-lookalike')->addUser($users->users['flz-a1']);
+
+    $result = $service->cleanup('flz-pack-a');
+    dcAssertSame(2, $result['deletedUsers'], 'cleanup löscht die 2 eigenen Demokonten');
+    dcAssertSame(3, $result['deletedGroups'], 'solo (nur eigene Demos), shared (nur Fremd-Pack-Demos) und empty (leer) werden gelöscht');
+    dcAssertSame(['pack-a-mixed'], $result['keptGroups'], 'Gruppe mit Fremd-User landet in keptGroups');
+    dcAssert($groups->get('pack-a-solo') === null, 'Gruppe mit nur eigenen Demo-Mitgliedern ist entfernt');
+    dcAssert($groups->get('pack-a-shared') === null, 'Gruppe mit nur Mitgliedern eines anderen Demo-Packs (alle synthetisch) ist entfernt');
+    dcAssert($groups->get('pack-a-empty') === null, 'leere registrierte Gruppe ist entfernt');
+    dcAssert($groups->get('pack-a-mixed') !== null, 'Gruppe mit nicht registriertem Mitglied bleibt erhalten');
+    dcAssertSame(['real-user'], array_map(static fn(IUser $u) => $u->getUID(), $groups->get('pack-a-mixed')->getUsers()), 'pack-a-mixed enthält nur noch den Fremd-User');
+    dcAssert($groups->get('demo-lookalike') !== null, 'nicht registrierte Gruppe mit Demo-Namen wird niemals angefasst');
+    dcAssert($users->get('flz-a1') === null && $users->get('flz-a2') === null, 'eigene Demokonten sind gelöscht');
+    dcAssert($users->get('flz-b1') !== null, 'Demokonto des anderen Packs bleibt als Konto erhalten (nur die Gruppe wird entfernt)');
+    dcAssert($users->get('real-user') !== null, 'Fremd-User bleibt erhalten');
+
+    $registry = dcRegistry($config);
+    dcAssert(!isset($registry['flz-a1']) && !isset($registry['flz-a2']), 'eigene Registry-Einträge sind entfernt');
+    dcAssert(($registry['flz-b1']['ownerAppId'] ?? null) === 'flz-pack-b', 'Registry-Eintrag des anderen Packs bleibt unberührt');
+    dcAssertSame(['pack-a-mixed'], $registry['__created_groups__']['flz-pack-a'] ?? null, 'nur die kept-Gruppe verbleibt in createdGroups des Owners');
+    dcAssert(!isset($registry['__created_groups__']['flz-pack-b']), 'anderer Owner hat keine createdGroups');
+
+    // Idempotenz: erneutes cleanup des Owners ändert nichts mehr.
+    $result = $service->cleanup('flz-pack-a');
+    dcAssertSame(0, $result['deletedUsers'], 'erneutes cleanup löscht keine Konten');
+    dcAssertSame(0, $result['deletedGroups'], 'erneutes cleanup entfernt keine Gruppen');
+    dcAssertSame(['pack-a-mixed'], $result['keptGroups'], 'erneutes cleanup meldet keptGroups unverändert');
+    dcAssert($groups->get('pack-a-mixed') !== null, 'kept-Gruppe bleibt erhalten');
+    dcAssert($groups->get('demo-lookalike') !== null, 'nicht registrierte Gruppe bleibt bei erneutem cleanup unberührt');
 
     echo "flz_shared demo-content contract tests passed\n";
 }
