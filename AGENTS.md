@@ -77,6 +77,9 @@ keinen bereits betriebenen Bestand mit zu erhaltendem Upgradepfad. STAGING
 ist eine wegwerfbare Entwicklungs- und Integrationsumgebung und darf im
 konkret beauftragten Reinstall vollständig neu aufgebaut werden. Wenige
 externe Testnutzer ändern diese Einordnung nicht.
+Klarstellung (2026-12-19): „Kein PROD" bezieht sich auf die Entwicklungsphase
+dieses Workspaces. Davon unberührt sind freigegebene Store-Apps, die gemäß
+ADR 0005 Production sind und produktive Instanzen betreiben.
 
 Vor einer Datenmigration, Legacy-Unterstützung, Compatibility Layer,
 Deprecated API, Dual-Read/Dual-Write, einem Altschema-Fallback, Übergangsformat
