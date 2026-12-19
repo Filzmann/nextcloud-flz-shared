@@ -81,7 +81,7 @@ const context = vm.createContext({
     window,
 });
 
-for (const file of ['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js', 'l10n.js', 'pdfjs-loader.js', 'tabs.js']) {
+for (const file of ['api-client.js', 'model.js', 'repository.js', 'ui.js', 'overlay.js', 'l10n.js', 'pdfjs-loader.js', 'tabs.js', 'app-shell.js']) {
     const source = readFileSync(resolve(browserRoot, file), 'utf8');
     vm.runInContext(source, context, { filename: file });
 }
@@ -92,6 +92,9 @@ if (!shared?.api?.ApiClient || !shared?.models?.Model || !shared?.repositories?.
 }
 if (!shared?.ui?.Overlay || !shared?.ui?.AdminAccessOverlay) {
     throw new Error('Das isolierte Browser-Bundle stellt keine Overlay-/Admin-Access-Komponente bereit.');
+}
+if (!shared?.appShell?.css || !shared.appShell.css.includes('.flz-app-shell') || !shared.appShell.css.includes('.flz-tabs')) {
+    throw new Error('Das isolierte Browser-Bundle stellt kein App-Shell-/Tab-Basis-CSS bereit.');
 }
 if ('LocalBase' in window) {
     throw new Error('Das Browser-Bundle erzeugt weiterhin ein window.LocalBase-Global.');
@@ -202,8 +205,13 @@ elements['trig'] = makeElement('trig');
 elements['close'] = makeElement('close');
 let opened = 0;
 const overlay = new shared.ui.Overlay({ overlayId: 'ov', triggerId: 'trig', closeId: 'close', onOpen: () => { opened += 1; } });
-if (appendedStyles.length !== 1 || !appendedStyles[0].textContent.includes('.flz-shared-overlay')) {
+const overlayStyles = appendedStyles.filter((node) => node.textContent.includes('.flz-shared-overlay'));
+const appShellStyles = appendedStyles.filter((node) => node.textContent.includes('.flz-app-shell'));
+if (overlayStyles.length !== 1) {
     throw new Error('Die Overlay-Styles werden nicht genau einmal injiziert.');
+}
+if (appShellStyles.length !== 1 || !appShellStyles[0].textContent.includes('.flz-tabs')) {
+    throw new Error('Die App-Shell-Styles werden nicht genau einmal injiziert.');
 }
 await elements['trig'].listeners.click[0]({ target: elements['trig'] });
 if (elements['ov'].hidden !== false || elements['trig'].getAttribute('aria-expanded') !== 'true' || !elements['close'].focused || opened !== 1) {
