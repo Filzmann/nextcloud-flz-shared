@@ -250,19 +250,21 @@ namespace {
     $config = new FakeAppConfig();
     $service = new DemoAccountProvisioningService($users, $groups, $config);
 
-    $service->provision('flz-test-demo', [
+    $result1 = $service->provision('flz-test-demo', [
         ['uid' => 'flz-demo-a', 'displayName' => 'Demo A', 'groups' => ['demo-Team', 'demo-intern']],
         ['uid' => 'flz-demo-b', 'displayName' => 'Demo B', 'groups' => ['demo-Team']],
     ]);
     $registry = dcRegistry($config);
-    dcAssertSame(['demo-Team', 'demo-intern'], $registry['__created_groups__']['flz-test-demo'] ?? null, 'provision registriert neu erstellte Gruppen unter createdGroups je Owner');
+    dcAssertSame(0, $result1['createdGroups'], 'provision legt keine Gruppen an');
+    dcAssertSame(['demo-Team', 'demo-intern'], $result1['proposedGroups'], 'provision schlägt fehlende Gruppen als Neuanlage-Vorschlag vor');
+    dcAssert(($registry['__created_groups__']['flz-test-demo'] ?? null) === null, 'provision registriert keine createdGroups mehr');
 
-    // Zweiter Owner wiederverwendet demo-Team und erstellt eine eigene Gruppe.
-    $service->provision('flz-other-demo', [
+    // Zweiter Owner: vorhandene Gruppe wird genutzt, fehlende nur vorgeschlagen.
+    $result2 = $service->provision('flz-other-demo', [
         ['uid' => 'flz-demo-c', 'displayName' => 'Demo C', 'groups' => ['demo-Team', 'other-group']],
     ]);
     $registry = dcRegistry($config);
-    dcAssertSame(['other-group'], $registry['__created_groups__']['flz-other-demo'] ?? null, 'nur neu erstellte Gruppen des zweiten Owners werden registriert');
+    dcAssertSame(['demo-Team', 'other-group'], $result2['proposedGroups'], 'zweiter Owner schlägt alle zu diesem Zeitpunkt fehlenden Gruppen vor');
     dcAssertSame('flz-other-demo', $registry['flz-demo-c']['ownerAppId'] ?? null, 'zweites Pack registriert eigenes Konto');
 
     // Reservierte UID wird abgelehnt.
@@ -272,8 +274,17 @@ namespace {
         'provision lehnt reservierte UID ab',
     );
 
-    // Fremde, nicht registrierte Objekte.
+    // Fremde, nicht registrierte Objekte. Demo-Gruppen existieren nur, wenn sie
+    // explizit bestätigt wurden (hier manuell als vorhandene Gruppen simuliert).
     $users->addExisting(new FakeUser('real-user'));
+    $groups->createGroup('demo-Team');
+    $groups->createGroup('demo-intern');
+    $groups->createGroup('other-group');
+    $groups->get('demo-Team')->addUser($users->users['flz-demo-a']);
+    $groups->get('demo-Team')->addUser($users->users['flz-demo-b']);
+    $groups->get('demo-Team')->addUser($users->users['flz-demo-c']);
+    $groups->get('demo-intern')->addUser($users->users['flz-demo-a']);
+    $groups->get('other-group')->addUser($users->users['flz-demo-c']);
     $groups->createGroup('foreign-Group');
     $groups->get('foreign-Group')->addUser($users->users['real-user']);
     $groups->createGroup('empty-foreign');
@@ -282,13 +293,13 @@ namespace {
     // --- 4: cleanup() Happy Path ----------------------------------------------
     $result = $service->cleanup('flz-test-demo');
     dcAssertSame(2, $result['deletedUsers'], 'cleanup löscht genau die 2 eigenen Demokonten');
-    dcAssertSame(1, $result['deletedGroups'], 'cleanup entfernt genau die eine leere registrierte Gruppe');
-    dcAssertSame(['demo-Team'], $result['keptGroups'], 'nicht-leere registrierte Gruppe wird als kept gemeldet');
+    dcAssertSame(0, $result['deletedGroups'], 'cleanup entfernt keine Gruppen, die nie automatisch registriert wurden');
+    dcAssertSame([], $result['keptGroups'], 'ohne registrierte createdGroups gibt es keine keptGroups');
     dcAssert($users->get('flz-demo-a') === null, 'flz-demo-a ist gelöscht');
     dcAssert($users->get('flz-demo-b') === null, 'flz-demo-b ist gelöscht');
     dcAssert($users->get('real-user') !== null, 'fremdes Konto real-user bleibt erhalten');
     dcAssert($users->get('flz-demo-c') !== null, 'Demokonto des anderen Owners (fremde UID) bleibt erhalten');
-    dcAssert($groups->get('demo-intern') === null, 'leere registrierte Demo-Gruppe demo-intern ist entfernt');
+    dcAssert($groups->get('demo-intern') !== null, 'nicht registrierte Gruppe demo-intern bleibt erhalten');
     dcAssert($groups->get('demo-Team') !== null, 'Demo-Gruppe mit Fremdmitgliedern bleibt erhalten');
     dcAssertSame(['flz-demo-c', 'real-user'], array_map(static fn(IUser $u) => $u->getUID(), $groups->get('demo-Team')->getUsers()), 'demo-Team enthält nur noch Nicht-Demokonten des Owners');
     dcAssert($groups->get('foreign-Group') !== null, 'nicht registrierte Gruppe foreign-Group bleibt erhalten');
@@ -297,23 +308,23 @@ namespace {
     $registry = dcRegistry($config);
     dcAssert(!isset($registry['flz-demo-a']) && !isset($registry['flz-demo-b']), 'Registry-Einträge der eigenen Demokonten sind entfernt');
     dcAssert(($registry['flz-demo-c']['ownerAppId'] ?? null) === 'flz-other-demo', 'fremder Registry-Eintrag bleibt unberührt');
-    dcAssertSame(['demo-Team'], $registry['__created_groups__']['flz-test-demo'] ?? null, 'nur die entfernte Gruppe wird aus createdGroups gestrichen');
-    dcAssertSame(['other-group'], $registry['__created_groups__']['flz-other-demo'] ?? null, 'createdGroups des anderen Owners bleiben unberührt');
+    dcAssert(($registry['__created_groups__']['flz-test-demo'] ?? null) === null, 'createdGroups des Owners bleiben leer');
+    dcAssert(($registry['__created_groups__']['flz-other-demo'] ?? null) === null, 'createdGroups des anderen Owners bleiben leer');
 
     // Idempotenz: erneutes cleanup ändert nichts mehr.
     $result2 = $service->cleanup('flz-test-demo');
     dcAssertSame(0, $result2['deletedUsers'], 'erneutes cleanup löscht keine Konten');
     dcAssertSame(0, $result2['deletedGroups'], 'erneutes cleanup entfernt keine Gruppen');
-    dcAssertSame(['demo-Team'], $result2['keptGroups'], 'erneutes cleanup meldet keptGroups unverändert');
+    dcAssertSame([], $result2['keptGroups'], 'erneutes cleanup meldet keptGroups unverändert');
 
     // Anderer Owner räumt auf: demo-Team hat danach nur noch das Fremdkonto.
     $result3 = $service->cleanup('flz-other-demo');
     dcAssertSame(1, $result3['deletedUsers'], 'anderer Owner löscht genau sein Konto');
-    dcAssertSame(1, $result3['deletedGroups'], 'other-group wird entfernt');
+    dcAssertSame(0, $result3['deletedGroups'], 'other-group ist nicht registriert und wird nicht entfernt');
     dcAssertSame([], $result3['keptGroups'], 'demo-Team gehört nicht dem Owner flz-other-demo und wird nicht inspiziert');
     dcAssert($users->get('flz-demo-c') === null, 'flz-demo-c ist gelöscht');
     dcAssert($users->get('real-user') !== null, 'real-user bleibt auch beim zweiten Cleanup erhalten');
-    dcAssert($groups->get('other-group') === null, 'other-group ist entfernt');
+    dcAssert($groups->get('other-group') !== null, 'nicht registrierte Gruppe other-group bleibt erhalten');
     dcAssert($groups->get('demo-Team') !== null, 'demo-Team bleibt erhalten');
 
     // --- 5: Negativfall fremdes Konto (Backend-Wechsel) -----------------------
@@ -331,7 +342,7 @@ namespace {
         'cleanup bricht bei Backend-Wechsel ab',
     );
     dcAssert($users->get('flz-demo-x') !== null, 'Konto mit geändertem Backend wird nicht gelöscht');
-    dcAssert($groups->get('x-group') !== null, 'Gruppe wird bei abgebrochenem Cleanup nicht entfernt');
+    dcAssert($groups->get('x-group') === null, 'nie angelegte Gruppe x-group bleibt bei abgebrochenem Cleanup abwesend');
     dcAssertSame($before, $config->getValueString('flz-suite-demo', 'demo_account_registry'), 'Registry bleibt bei abgebrochenem Cleanup unverändert');
 
     // --- 6: Negativfall read-only Gruppe ---------------------------------------
@@ -430,7 +441,8 @@ namespace {
     $config = new FakeAppConfig();
     $service = new DemoAccountProvisioningService($users, $groups, $config);
 
-    // Pack A legt zwei Konten und drei Gruppen an (pack-a-shared wird mit Pack B geteilt).
+    // Pack A provisioniert zwei Konten; Gruppen entstehen nur durch explizite
+    // Bestätigung (hier manuell als vorhandene, registrierte Gruppen simuliert).
     $service->provision('flz-pack-a', [
         ['uid' => 'flz-a1', 'displayName' => 'A1', 'groups' => ['pack-a-solo', 'pack-a-shared', 'pack-a-mixed']],
         ['uid' => 'flz-a2', 'displayName' => 'A2', 'groups' => ['pack-a-shared']],
@@ -439,13 +451,22 @@ namespace {
     $service->provision('flz-pack-b', [
         ['uid' => 'flz-b1', 'displayName' => 'B1', 'groups' => ['pack-a-shared']],
     ]);
+    // Explizit bestätigte Gruppen (manuell angelegt und als createdGroups registriert).
+    $groups->createGroup('pack-a-solo');
+    $groups->createGroup('pack-a-shared');
+    $groups->createGroup('pack-a-mixed');
+    $groups->get('pack-a-solo')->addUser($users->users['flz-a1']);
+    $groups->get('pack-a-shared')->addUser($users->users['flz-a1']);
+    $groups->get('pack-a-shared')->addUser($users->users['flz-a2']);
+    $groups->get('pack-a-shared')->addUser($users->users['flz-b1']);
+    $groups->get('pack-a-mixed')->addUser($users->users['flz-a1']);
     // Fremd-User (nicht in der Registry) als Mitglied von pack-a-mixed.
     $users->addExisting(new FakeUser('real-user'));
     $groups->get('pack-a-mixed')->addUser($users->users['real-user']);
     // Leere, aber dem Owner registrierte Demo-Gruppe pack-a-empty.
     $groups->createGroup('pack-a-empty');
     $registry = dcRegistry($config);
-    $registry['__created_groups__']['flz-pack-a'][] = 'pack-a-empty';
+    $registry['__created_groups__']['flz-pack-a'] = ['pack-a-solo', 'pack-a-shared', 'pack-a-mixed', 'pack-a-empty'];
     $config->setValueString('flz-suite-demo', 'demo_account_registry', json_encode($registry, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     // Nicht registrierte Gruppe mit Demo-Namen (mit synthetischem Mitglied).
     $groups->createGroup('demo-lookalike');

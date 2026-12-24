@@ -18,6 +18,10 @@ class GroupProvisioningService {
         return $this->l10n?->t($text) ?? $text;
     }
 
+    public function groupExists(string $groupName): bool {
+        return $this->groupManager->groupExists($groupName);
+    }
+
     /**
      * @param array<int, string> $groupNames
      * @return array<int, string>

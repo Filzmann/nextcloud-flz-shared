@@ -45,7 +45,7 @@ final class DemoAccountProvisioningService {
 
     /**
      * @param list<array{uid:string,displayName:string,groups:list<string>}> $fixtures
-     * @return array{createdUsers:int,reusedUsers:int,createdGroups:int}
+     * @return array{createdUsers:int,reusedUsers:int,createdGroups:int,proposedGroups:list<string>}
      */
     public function provision(string $ownerAppId, array $fixtures): array {
         $ownerAppId = trim($ownerAppId);
@@ -91,20 +91,14 @@ final class DemoAccountProvisioningService {
         // der pro-Pack-Registry zuverlässig in die Suite-Registry.
         $this->saveRegistry($ownerAppId, $registry);
 
+        // Demo-Packs legen keine Gruppen mehr automatisch an: fehlende Gruppen
+        // werden nur als Vorschlag gemeldet und erst nach expliziter Bestätigung
+        // im Erststart angelegt.
         $createdGroups = 0;
+        $proposedGroups = [];
         foreach ($knownGroups as $groupId => $group) {
             if ($group !== null) continue;
-            $group = $this->groups->createGroup($groupId);
-            if ($group === null || !$group->canAddUser()) {
-                throw new RuntimeException("Die lokale Demogruppe {$groupId} konnte nicht schreibbar angelegt werden.");
-            }
-            $knownGroups[$groupId] = $group;
-            $createdGroups++;
-            $registeredGroups = $registry[self::CREATED_GROUPS_KEY][$ownerAppId] ?? [];
-            if (!in_array($groupId, $registeredGroups, true)) {
-                $registeredGroups[] = $groupId;
-            }
-            $registry[self::CREATED_GROUPS_KEY][$ownerAppId] = $registeredGroups;
+            $proposedGroups[] = $groupId;
         }
 
         $createdUsers = 0;
@@ -130,7 +124,9 @@ final class DemoAccountProvisioningService {
             $user->setDisplayName($fixture['displayName']);
             foreach ($fixture['groups'] as $groupId) {
                 $group = $knownGroups[$groupId] ?? null;
-                if (!$group instanceof IGroup) throw new RuntimeException("Die Demogruppe {$groupId} ist nicht verfügbar.");
+                // Fehlende (nur vorgeschlagene) Gruppen werden nicht angelegt;
+                // das Demokonto wird nur bestehenden Gruppen zugeordnet.
+                if (!$group instanceof IGroup) continue;
                 $group->addUser($user);
             }
         }
@@ -139,7 +135,12 @@ final class DemoAccountProvisioningService {
         // registrierten createdGroups, wenn keine neuen Konten angelegt wurden.
         $this->saveRegistry($ownerAppId, $registry);
 
-        return compact('createdUsers', 'reusedUsers', 'createdGroups');
+        return [
+            'createdUsers' => $createdUsers,
+            'reusedUsers' => $reusedUsers,
+            'createdGroups' => $createdGroups,
+            'proposedGroups' => $proposedGroups,
+        ];
     }
 
     /**
