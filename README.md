@@ -10,9 +10,12 @@ und wird nicht als gemeinsame Laufzeit installiert.
   `ApiResponder`, `ModelApiTrait`, `AppLogger`, den Provisioning-Services und
   den Modulen `AdminAccess` (app-lokaler zeitlich begrenzter Admin-Vollzugriff
   nach ADR 0004: Service, generischer Controller, DB-Repository mit
-  injizierbarem Tabellennamen, Manager-Policy) und `SuiteNavigation`
+  injizierbarem Tabellennamen, Manager-Policy), `SuiteNavigation`
   (orgsuite-SuiteMenuCapability-Consumer-Regel: `SuiteMenuReader` +
-  `StandaloneNavigationListener`).
+  `StandaloneNavigationListener`) und `Permission\V1` (neutraler
+  Gruppen-Berechtigungsmodell-Vertrag: Scope-/Operations-Enums,
+  `GroupPermissionLine`/`GroupPermissionModel`, `GroupPermissionModelProvider`,
+  `RegisterGroupPermissionModelsEvent`).
 - `packages/browser`: Browser-Paket `@filzmann/shared-browser` mit
   `ApiClient`, `Model`, `Repository`, kleinen UI-Primitives und der Overlay-/Admin-Access-Komponente.
 - `packages/pdfjs`: zentrale gepinnte Quelle des Drittpakets

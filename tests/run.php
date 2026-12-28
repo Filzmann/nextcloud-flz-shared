@@ -339,6 +339,13 @@ try {
         throw new RuntimeException('Demo-Content-Contract-Test fehlgeschlagen: ' . $demoContentStderr . $demoContentStdout);
     }
 
+    // Eigenständiger Prozess: Provider-Contract-Tests für den Gruppen-Berechtigungsmodell-Vertrag V1
+    // (Contract, Scopes/Operationen, Zeile/Modell-Roundtrip, Registrierungs-Event inkl. Negativfälle).
+    [$gpmStatus, $gpmStdout, $gpmStderr] = runProcess([PHP_BINARY, __DIR__ . '/group-permission-model-contract-test.php'], $root);
+    if ($gpmStatus !== 0) {
+        throw new RuntimeException('Group-Permission-Model-Contract-Test fehlgeschlagen: ' . $gpmStderr . $gpmStdout);
+    }
+
     echo "flz_shared package and isolated bundle tests passed\n";
 } finally {
     removeTree($temporaryRoot);

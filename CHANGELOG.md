@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0 - unreleased
+
+- PHP-Runtime: neues neutrales Vertragsmodul `Permission\V1` — gemeinsamer Gruppen-Berechtigungsmodell-Vertrag V1 (systemweit beauftragt 2026-12-29, Simon): `Contract` (NAME/VERSION `1.0`/CAPABILITY `group-permission-model`, fail-closed `supports()`), `PermissionScope` (own/group/foreign), `PermissionOperation` (read/write/execute/delete; beide Enums mit kanonischer Legacy-Map und fail-closed `fromString()`), `GroupPermissionLine` (Objekttyp, Label, Detail, Scope, Operationen, serialisierbarer Bedingungsbaum, Quelle, Vertrauensstufe; verlustfreier `toArray()`/`fromArray()`-Roundtrip), `GroupPermissionModel` (App-ID + Zeilen, Vertragsprüfung fail-closed), `GroupPermissionModelProvider` (Deskriptor + `collectModel()`) und `RegisterGroupPermissionModelsEvent` (Registrierung fail-closed bei falscher Version/Capability/doppelter App-ID). Damit liefern Apps ihr own/group/foreign-Berechtigungsmodell standardisiert aus; Consumer (z. B. flz_permission_matrix) rendern daraus Berechtigungszeilen. Provider-Contract-Test `tests/group-permission-model-contract-test.php` (Roundtrips, Negativfälle, Event-Registrierung); `tests/run.php` grün. Paketversion 0.9.3 → 0.10.0.
+
 ## 0.7.0 - unreleased
 
 - PHP-Runtime: neues Modul `Html` mit `AllowlistHtmlSanitizer` (Kategorie A nach
