@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0 - unreleased
+
+- PHP-Runtime: neue neutrale Vertragsbausteine gegen app-übergreifende Duplikate (Audit KISS/DRY, beauftragt von Simon):
+  - `Organization\V1\TeamGroupCodec`: kanonische Team-Erkennung für Assistenzteam-Gruppen (Präfix z. B. „ASN-“, Kürzel aus Unicode-Buchstaben/Ziffern, optionaler Familien-Suffix wie „-Urlaub“).
+  - `Organization\V1\OrganizationDefinitionSnapshot`: read-only Projektion der flz_organization-V1-Definition (Hydration, Rollen-/Bereichs-Zugriffe, Team-Codec-Delegation) für Consumer wie flzplaner/flzurlaub.
+  - `Organization\V1\OrganizationSnapshotClient`: fail-closed Consumer des flz_organization-V1-Runtime-Vertrags (ersetzt die app-lokalen `UnifiedOrganizationSnapshotSource`-Kopien in flzbqplanung/flzibf als dünne Delegaten).
+  - `Dpa\V1\DpaDMarkClient`: fail-closed Consumer des flz_dpa-V1-Vertrags „dpa-d-marked“ (ersetzt drei app-lokale Kopien in flzplaner/flzcalendar/flz_akut).
+  - `Capacity\V1\CapacityQueryClient`: fail-closed Client für flz_kapazitaet-V1 CapacityQueryEvent (within/partial/outside/unknown).
+  - `Permission\V1\StoredRoleList`: JSON-Codec für gespeicherte Organigramm-Rollenlisten (fail-closed decode/isValid, kanonische Sortierung).
+  - Tests: `tests/organization-snapshot-contract-test.php`, `tests/dpa-capacity-client-test.php`, `tests/organization-snapshot-client-test.php`; `tests/run.php` grün. Paketversion 0.10.0 → 0.11.0.
+
 ## 0.10.0 - unreleased
 
 - PHP-Runtime: neues neutrales Vertragsmodul `Permission\V1` — gemeinsamer Gruppen-Berechtigungsmodell-Vertrag V1 (systemweit beauftragt 2026-12-29, Simon): `Contract` (NAME/VERSION `1.0`/CAPABILITY `group-permission-model`, fail-closed `supports()`), `PermissionScope` (own/group/foreign), `PermissionOperation` (read/write/execute/delete; beide Enums mit kanonischer Legacy-Map und fail-closed `fromString()`), `GroupPermissionLine` (Objekttyp, Label, Detail, Scope, Operationen, serialisierbarer Bedingungsbaum, Quelle, Vertrauensstufe; verlustfreier `toArray()`/`fromArray()`-Roundtrip), `GroupPermissionModel` (App-ID + Zeilen, Vertragsprüfung fail-closed), `GroupPermissionModelProvider` (Deskriptor + `collectModel()`) und `RegisterGroupPermissionModelsEvent` (Registrierung fail-closed bei falscher Version/Capability/doppelter App-ID). Damit liefern Apps ihr own/group/foreign-Berechtigungsmodell standardisiert aus; Consumer (z. B. flz_permission_matrix) rendern daraus Berechtigungszeilen. Provider-Contract-Test `tests/group-permission-model-contract-test.php` (Roundtrips, Negativfälle, Event-Registrierung); `tests/run.php` grün. Paketversion 0.9.3 → 0.10.0.

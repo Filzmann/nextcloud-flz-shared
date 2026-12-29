@@ -346,6 +346,24 @@ try {
         throw new RuntimeException('Group-Permission-Model-Contract-Test fehlgeschlagen: ' . $gpmStderr . $gpmStdout);
     }
 
+    // Eigenständiger Prozess: Unit-Tests für TeamGroupCodec, OrganizationDefinitionSnapshot, StoredRoleList.
+    [$orgStatus, $orgStdout, $orgStderr] = runProcess([PHP_BINARY, __DIR__ . '/organization-snapshot-contract-test.php'], $root);
+    if ($orgStatus !== 0) {
+        throw new RuntimeException('Organization-Snapshot-Contract-Test fehlgeschlagen: ' . $orgStderr . $orgStdout);
+    }
+
+    // Eigenständiger Prozess: fail-closed Tests für DpaDMarkClient und CapacityQueryClient.
+    [$dpaStatus, $dpaStdout, $dpaStderr] = runProcess([PHP_BINARY, __DIR__ . '/dpa-capacity-client-test.php'], $root);
+    if ($dpaStatus !== 0) {
+        throw new RuntimeException('DPA-Capacity-Client-Test fehlgeschlagen: ' . $dpaStderr . $dpaStdout);
+    }
+
+    // Eigenständiger Prozess: fail-closed Test für OrganizationSnapshotClient (flz_organization-V1).
+    [$oscStatus, $oscStdout, $oscStderr] = runProcess([PHP_BINARY, __DIR__ . '/organization-snapshot-client-test.php'], $root);
+    if ($oscStatus !== 0) {
+        throw new RuntimeException('Organization-Snapshot-Client-Test fehlgeschlagen: ' . $oscStderr . $oscStdout);
+    }
+
     echo "flz_shared package and isolated bundle tests passed\n";
 } finally {
     removeTree($temporaryRoot);
