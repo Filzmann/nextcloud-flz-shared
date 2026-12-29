@@ -1,0 +1,9 @@
+version: 2
+# Nur synthetische Test-Stubs (OCP-Interfaces mit "string $password"-Parameter,
+# Demokonten mit Passwort = UID). Keine echten Secrets in diesen Dateien.
+secret:
+  ignored_paths:
+    - "tests/demo-content-contract-test.php"
+    - "tests/demo-account-provisioning-test.php"
+  ignore_known_secrets: false
+  show_secrets: false
