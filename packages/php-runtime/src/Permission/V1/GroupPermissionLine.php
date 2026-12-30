@@ -9,12 +9,13 @@ use InvalidArgumentException;
 /**
  * Eine Zeile des gruppenbezogenen Berechtigungsmodells: Fuer einen Objekttyp
  * (z. B. "Sprechstundeneintrag") gilt in einem Geltungsbereich (own/group/foreign)
- * eine Menge von Operationen (z. B. eigene Eintraege lesen/schreiben/loeschen,
- * Gruppeneintraege bearbeiten, fremde nur lesen).
+ * genau eine Operation (z. B. eigene Eintraege lesen ODER schreiben ODER loeschen).
+ * Kombinierte Operationen sind nicht zulaessig: Jede Operation ist eine eigene,
+ * einzeln ables- und pruefbare Berechtigung.
  *
  * Vertrag:
- * - scope und operations sind kanonisch (PermissionScope/PermissionOperation); fromArray()
- *   lehnt unbekannte Werte fail-closed ab.
+ * - scope und operation sind kanonisch (PermissionScope/PermissionOperation); genau eine
+ *   Operation pro Zeile; fromArray() lehnt unbekannte oder kombinierte Werte fail-closed ab.
  * - condition ist ein serialisierbarer Bedingungsbaum derselben Form wie im
  *   Matrix-Vertrag ({operator: group, group_id} | {operator: all|any, children: [...]} |
  *   {operator: self|authenticated|nextcloud-admin|app-admin-grant|object-invite}).
@@ -40,8 +41,8 @@ final class GroupPermissionLine {
                 throw new InvalidArgumentException('Berechtigungszeilen-Felder dürfen nicht leer sein.');
             }
         }
-        if ($operations === []) {
-            throw new InvalidArgumentException('Eine Berechtigungszeile braucht mindestens eine Operation.');
+        if (count($operations) !== 1) {
+            throw new InvalidArgumentException('Eine Berechtigungszeile braucht genau eine Operation (Berechtigungen sind einzeln getrennt).');
         }
         foreach ($operations as $operation) {
             if (!$operation instanceof PermissionOperation) {

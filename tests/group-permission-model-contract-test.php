@@ -7,8 +7,8 @@ declare(strict_types=1);
 //  - Contract (NAME/VERSION/CAPABILITY/supports, fail-closed bei unbekannter Version)
 //  - PermissionScope (own/group/foreign, kanonische Legacy-Maps, unbekannt -> null)
 //  - PermissionOperation (read/write/execute/delete, kanonische Legacy-Maps, unbekannt -> null)
-//  - GroupPermissionLine (Pflichtfelder, mindestens eine Operation, Roundtrip toArray/fromArray,
-//    fromArray fail-closed bei unbekanntem Scope/Operation)
+//  - GroupPermissionLine (Pflichtfelder, genau eine Operation pro Zeile, Roundtrip toArray/fromArray,
+//    fromArray fail-closed bei unbekanntem Scope/Operation und bei kombinierten Operationen)
 //  - GroupPermissionModel (App-ID-Validierung, Roundtrip, Vertrag/Version fail-closed)
 //  - GroupPermissionModelProvider + RegisterGroupPermissionModelsEvent
 //    (kompatibler Provider wird registriert; falsche Version, fehlende Capability und
@@ -67,9 +67,9 @@ namespace {
     $line = new GroupPermissionLine(
         'Sprechstundeneintrag',
         'Sprechstundeneintrag',
-        'Eigene Einträge lesen/schreiben/löschen',
+        'Eigene Einträge lesen',
         PermissionScope::Own,
-        [PermissionOperation::Read, PermissionOperation::Write, PermissionOperation::Delete],
+        [PermissionOperation::Read],
         ['operator' => 'self'],
         'brsprechstundenbuch:SprechstundenAccessService',
         'high',
@@ -100,6 +100,14 @@ namespace {
     try {
         GroupPermissionLine::fromArray($badOp);
         ok(false, 'unbekannte Operation muss fail-closed abgelehnt werden');
+    } catch (InvalidArgumentException) {
+        ok(true, '');
+    }
+    $combinedOp = $line->toArray();
+    $combinedOp['operations'] = ['read', 'write'];
+    try {
+        GroupPermissionLine::fromArray($combinedOp);
+        ok(false, 'kombinierte Operationen müssen fail-closed abgelehnt werden (genau eine Operation pro Zeile)');
     } catch (InvalidArgumentException) {
         ok(true, '');
     }

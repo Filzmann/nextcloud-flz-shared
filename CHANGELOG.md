@@ -1,6 +1,12 @@
 # Changelog
 
+## 0.12.0 - unreleased
+
+- PHP-Runtime `AdminAccess`: Lese-/Verwaltungs-Rechte für die Freigabe-Historie getrennt (beauftragt 2026-12-29, Simon) — neues optionales Interface `TemporaryAdminAccessHistoryViewerPolicy::canViewGrantHistory()`; `TemporaryAdminAccessService::state()` liefert `history` nur noch bei entsprechendem Recht und meldet `canManageGrants` separat (Policies ohne das neue Interface erben das Verhalten implizit von `canManageGrants()`); `activate()`/`revoke()` bleiben Manager-only. `TemporaryAdminAccessController::status()` bildet die History robust ab. `GroupTemporaryAdminAccessManagerPolicy` implementiert das Viewer-Interface (Historie einsehbar für dieselbe Gruppe wie Verwaltung — auf Gruppenebene ist keine feinere Trennung konfigurierbar). Provider-Tests in `tests/admin-access-test.php` um Viewer-/Manager-Kombinationen ergänzt; `php tests/run.php` grün. Paketversion 0.11.0 → 0.12.0.
+
 ## 0.11.0 - unreleased
+
+- PHP-Runtime `Permission\V1\GroupPermissionLine`: genau eine Operation pro Zeile (beauftragt 2026-12-29, Simon) — Berechtigungen sind einzeln getrennt; kombinierte Operationen (z. B. [read, write]) werden fail-closed abgelehnt. Transportformat bleibt `operations` mit genau einem Eintrag. Contract-Test um den Negativfall ergänzt; `php tests/run.php` grün.
 
 - PHP-Runtime: neue neutrale Vertragsbausteine gegen app-übergreifende Duplikate (Audit KISS/DRY, beauftragt von Simon):
   - `Organization\V1\TeamGroupCodec`: kanonische Team-Erkennung für Assistenzteam-Gruppen (Präfix z. B. „ASN-“, Kürzel aus Unicode-Buchstaben/Ziffern, optionaler Familien-Suffix wie „-Urlaub“).
