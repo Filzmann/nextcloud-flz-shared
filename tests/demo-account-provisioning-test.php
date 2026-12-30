@@ -137,7 +137,7 @@ namespace {
     $config = new FakeAppConfig();
     $service = new DemoAccountProvisioningService($users, $groups, $config);
     $result = $service->provision('flzurlaub-demo', $fixtures);
-    dapAssertSame(['createdUsers' => 2, 'reusedUsers' => 0, 'createdGroups' => 1], $result, 'erstes Pack legt 2 Konten und 1 Gruppe an');
+    dapAssertSame(['createdUsers' => 2, 'reusedUsers' => 0, 'createdGroups' => 0, 'proposedGroups' => ['demo-Team']], $result, 'erstes Pack legt 2 Konten an und schlägt die Gruppe nur vor');
     dapAssertSame('flz-demo-a', $users->users['flz-demo-a']->password, 'Passwort ist die UID');
     $registry = json_decode($config->getValueString('flz-suite-demo', 'demo_account_registry'), true);
     dapAssertSame('flzurlaub-demo', $registry['flz-demo-a']['ownerAppId'] ?? null, 'Registrierung liegt unter flz-suite-demo');
@@ -145,9 +145,12 @@ namespace {
 
     // 2: Zweites Pack (anderer Owner) nutzt vorhandene registrierte Konten wieder.
     $result = $service->provision('flzcalendar-demo', $fixtures);
-    dapAssertSame(['createdUsers' => 0, 'reusedUsers' => 2, 'createdGroups' => 0], $result, 'zweites Pack wiederverwendet registrierte Konten');
+    dapAssertSame(['createdUsers' => 0, 'reusedUsers' => 2, 'createdGroups' => 0, 'proposedGroups' => ['demo-Team']], $result, 'zweites Pack wiederverwendet registrierte Konten und legt keine Gruppe an');
     dapAssertSame('Demo A', $users->users['flz-demo-a']->displayName, 'Anzeigename wird aktualisiert');
-    dapAssertSame(['flz-demo-a', 'flz-demo-b'], $groups->groups['demo-Team']->members, 'Gruppenmitgliedschaft bleibt');
+    dapAssertSame(false, isset($groups->groups['demo-Team']), 'nicht bestätigte Demogruppe wird nicht angelegt');
+    $groups->groups['demo-Team'] = new FakeGroup('demo-Team');
+    $service->provision('flzcalendar-demo', $fixtures);
+    dapAssertSame(['flz-demo-a', 'flz-demo-b'], $groups->groups['demo-Team']->members, 'bei vorhandener Gruppe wird die Mitgliedschaft gesetzt');
 
     // 3: Bereits vorhandenes, aber nicht registriertes Konto wird niemals übernommen.
     $users->users['real-user'] = new FakeUser('real-user');
@@ -176,7 +179,7 @@ namespace {
     $users2->users['flz-demo-room'] = new FakeUser('flz-demo-room');
     $service2 = new DemoAccountProvisioningService($users2, new FakeGroupManager(), $legacy);
     $result = $service2->provision('flzrooms-demo', [['uid' => 'flz-demo-room', 'displayName' => 'Romy', 'groups' => []]]);
-    dapAssertSame(['createdUsers' => 0, 'reusedUsers' => 1, 'createdGroups' => 0], $result, 'legacy pro-Pack-Registry wird wiederverwendet');
+    dapAssertSame(['createdUsers' => 0, 'reusedUsers' => 1, 'createdGroups' => 0, 'proposedGroups' => []], $result, 'legacy pro-Pack-Registry wird wiederverwendet');
     dapAssertSame(
         'flzrooms-demo',
         json_decode($legacy->getValueString('flz-suite-demo', 'demo_account_registry'), true)['flz-demo-room']['ownerAppId'] ?? null,

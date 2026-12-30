@@ -69,20 +69,49 @@ final class TemporaryAdminAccessService implements TemporaryAdminAccessChecker, 
 
     public function state(): array
     {
-        $this->requireManager();
-        return ['maxDurationMinutes' => self::MAX_DURATION_MINUTES, 'history' => $this->repository->history()];
+        $uid = $this->session->getUser()?->getUID() ?? '';
+        if ($uid === '' || (!$this->canManageGrantsFor($uid) && !$this->canViewHistoryFor($uid))) {
+            throw new TemporaryAdminAccessDeniedException('Zugriff verweigert.');
+        }
+        $state = ['maxDurationMinutes' => self::MAX_DURATION_MINUTES, 'canManageGrants' => $this->canManageGrantsFor($uid)];
+        if ($this->canViewHistoryFor($uid)) {
+            $state['history'] = $this->repository->history();
+        }
+        return $state;
     }
 
     public function canManageGrants(): bool
     {
         $uid = $this->session->getUser()?->getUID() ?? '';
-        if ($uid === '') {
-            return false;
-        }
+        return $uid !== '' && $this->canManageGrantsFor($uid);
+    }
+
+    /** Lesen der Historie ist eine eigene Berechtigung (read), getrennt vom Verwalten (manage). */
+    public function canViewGrantHistory(): bool
+    {
+        $uid = $this->session->getUser()?->getUID() ?? '';
+        return $uid !== '' && $this->canViewHistoryFor($uid);
+    }
+
+    private function canManageGrantsFor(string $uid): bool
+    {
         try {
             return $this->managerPolicy->canManageGrants($uid);
         } catch (Throwable) {
             $this->logger->error('Temporary app admin access grantor check failed.');
+            return false;
+        }
+    }
+
+    private function canViewHistoryFor(string $uid): bool
+    {
+        try {
+            if ($this->managerPolicy instanceof TemporaryAdminAccessHistoryViewerPolicy) {
+                return $this->managerPolicy->canViewGrantHistory($uid);
+            }
+            return $this->managerPolicy->canManageGrants($uid);
+        } catch (Throwable) {
+            $this->logger->error('Temporary app admin access history viewer check failed.');
             return false;
         }
     }

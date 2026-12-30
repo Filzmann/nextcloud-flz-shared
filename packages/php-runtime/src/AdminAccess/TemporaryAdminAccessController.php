@@ -45,7 +45,7 @@ class TemporaryAdminAccessController extends Controller
     {
         try {
             $state = $this->manager->state();
-            $state['history'] = array_map([$this, 'serializeGrant'], $state['history']);
+            $state['history'] = array_map([$this, 'serializeGrant'], $state['history'] ?? []);
             return new JSONResponse($state);
         } catch (TemporaryAdminAccessDeniedException) {
             return $this->denied();

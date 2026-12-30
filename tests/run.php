@@ -55,10 +55,15 @@ try {
         'php/src/Model/ModelApiTrait.php',
         'php/src/Service/AppLogger.php',
         'php/src/AdminAccess/TemporaryAdminAccessService.php',
+        'php/src/Html/AllowlistHtmlSanitizer.php',
+        'php/src/Ui/AdminAccessOverlay.php',
         'php/src/AdminAccess/DbTemporaryAdminAccessRepository.php',
         'php/src/AdminAccess/TemporaryAdminAccessController.php',
         'php/src/SuiteNavigation/SuiteMenuReader.php',
         'php/src/SuiteNavigation/StandaloneNavigationListener.php',
+        'php/src/Event/DemoContentStateChangedEvent.php',
+        'php/src/DemoContent/DemoContentPackInterface.php',
+        'php/src/Service/DemoAccountProvisioningService.php',
         'browser/api-client.js',
         'browser/model.js',
         'browser/repository.js',
@@ -312,6 +317,8 @@ try {
 
     require __DIR__ . '/admin-access-test.php';
     require __DIR__ . '/suite-navigation-test.php';
+    require __DIR__ . '/allowlist-html-sanitizer-test.php';
+    require __DIR__ . '/ui-admin-access-overlay-test.php';
 
     // Eigenständiger Prozess: eigene OCP-Stubs für IUserManager/IGroupManager/IAppConfig.
     [$demoStatus, $demoStdout, $demoStderr] = runProcess([PHP_BINARY, __DIR__ . '/demo-account-provisioning-test.php'], $root);
@@ -323,6 +330,38 @@ try {
     [$detectorStatus, $detectorStdout, $detectorStderr] = runProcess([PHP_BINARY, __DIR__ . '/br-role-group-detector-test.php'], $root);
     if ($detectorStatus !== 0) {
         throw new RuntimeException('BrRoleGroupDetector-Test fehlgeschlagen: ' . $detectorStderr . $detectorStdout);
+    }
+
+    // Eigenständiger Prozess: Provider-Contract-Tests für den Demo-Content-Vertrag V1
+    // (Event, Pack-Interface, DemoAccountProvisioningService::cleanup inkl. Negativfälle).
+    [$demoContentStatus, $demoContentStdout, $demoContentStderr] = runProcess([PHP_BINARY, __DIR__ . '/demo-content-contract-test.php'], $root);
+    if ($demoContentStatus !== 0) {
+        throw new RuntimeException('Demo-Content-Contract-Test fehlgeschlagen: ' . $demoContentStderr . $demoContentStdout);
+    }
+
+    // Eigenständiger Prozess: Provider-Contract-Tests für den Gruppen-Berechtigungsmodell-Vertrag V1
+    // (Contract, Scopes/Operationen, Zeile/Modell-Roundtrip, Registrierungs-Event inkl. Negativfälle).
+    [$gpmStatus, $gpmStdout, $gpmStderr] = runProcess([PHP_BINARY, __DIR__ . '/group-permission-model-contract-test.php'], $root);
+    if ($gpmStatus !== 0) {
+        throw new RuntimeException('Group-Permission-Model-Contract-Test fehlgeschlagen: ' . $gpmStderr . $gpmStdout);
+    }
+
+    // Eigenständiger Prozess: Unit-Tests für TeamGroupCodec, OrganizationDefinitionSnapshot, StoredRoleList.
+    [$orgStatus, $orgStdout, $orgStderr] = runProcess([PHP_BINARY, __DIR__ . '/organization-snapshot-contract-test.php'], $root);
+    if ($orgStatus !== 0) {
+        throw new RuntimeException('Organization-Snapshot-Contract-Test fehlgeschlagen: ' . $orgStderr . $orgStdout);
+    }
+
+    // Eigenständiger Prozess: fail-closed Tests für DpaDMarkClient und CapacityQueryClient.
+    [$dpaStatus, $dpaStdout, $dpaStderr] = runProcess([PHP_BINARY, __DIR__ . '/dpa-capacity-client-test.php'], $root);
+    if ($dpaStatus !== 0) {
+        throw new RuntimeException('DPA-Capacity-Client-Test fehlgeschlagen: ' . $dpaStderr . $dpaStdout);
+    }
+
+    // Eigenständiger Prozess: fail-closed Test für OrganizationSnapshotClient (flz_organization-V1).
+    [$oscStatus, $oscStdout, $oscStderr] = runProcess([PHP_BINARY, __DIR__ . '/organization-snapshot-client-test.php'], $root);
+    if ($oscStatus !== 0) {
+        throw new RuntimeException('Organization-Snapshot-Client-Test fehlgeschlagen: ' . $oscStderr . $oscStdout);
     }
 
     echo "flz_shared package and isolated bundle tests passed\n";

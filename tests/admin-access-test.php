@@ -17,6 +17,7 @@ foreach ([
     'TemporaryAdminAccessManager.php',
     'TemporaryAdminAccessRepositoryInterface.php',
     'TemporaryAdminAccessManagerPolicy.php',
+    'TemporaryAdminAccessHistoryViewerPolicy.php',
     'DbTemporaryAdminAccessRepository.php',
     'GroupTemporaryAdminAccessManagerPolicy.php',
     'TemporaryAdminAccessService.php',
@@ -29,6 +30,7 @@ use Filzmann\Shared\AdminAccess\DbTemporaryAdminAccessRepository;
 use Filzmann\Shared\AdminAccess\GroupTemporaryAdminAccessManagerPolicy;
 use Filzmann\Shared\AdminAccess\TemporaryAdminAccessController;
 use Filzmann\Shared\AdminAccess\TemporaryAdminAccessDeniedException;
+use Filzmann\Shared\AdminAccess\TemporaryAdminAccessHistoryViewerPolicy;
 use Filzmann\Shared\AdminAccess\TemporaryAdminAccessManager;
 use Filzmann\Shared\AdminAccess\TemporaryAdminAccessManagerPolicy;
 use Filzmann\Shared\AdminAccess\TemporaryAdminAccessRepositoryInterface;
@@ -117,6 +119,14 @@ final class AaPolicy implements TemporaryAdminAccessManagerPolicy {
         }
         return $this->allowed[$uid] ?? false;
     }
+}
+
+/** Policy mit getrennter Historien-Leseberechtigung (read vs. manage). */
+final class AaHistoryPolicy implements TemporaryAdminAccessManagerPolicy, TemporaryAdminAccessHistoryViewerPolicy {
+    /** @param array<string, bool> $managers @param array<string, bool> $viewers */
+    public function __construct(public array $managers = [], public array $viewers = []) {}
+    public function canManageGrants(string $uid): bool { return $this->managers[$uid] ?? false; }
+    public function canViewGrantHistory(string $uid): bool { return $this->viewers[$uid] ?? false; }
 }
 
 /** In-Memory-Fake des Repository-Vertrags; zeichnet Aufrufe auf. */
@@ -309,8 +319,29 @@ $repo->history = [['id' => 3]];
 $state = $service->state();
 aaAssertSame(1440, $state['maxDurationMinutes'], 'state: maxDurationMinutes');
 aaAssertSame([['id' => 3]], $state['history'], 'state: history');
+aaAssertSame(true, $state['canManageGrants'], 'state: canManageGrants-Flag');
 [$service] = $makeService('nobody', [], ['dpo' => true], new AaRepository());
 aaExpectException(static fn() => $service->state(), TemporaryAdminAccessDeniedException::class, 'state ohne Manager-Recht');
+
+// state mit getrennter History-Policy: reiner History-Viewer sieht history ohne manage-Flag; activate bleibt verweigert.
+$repo = new AaRepository();
+$repo->history = [['id' => 7]];
+$viewerPolicy = new AaHistoryPolicy(managers: ['dpo' => true], viewers: ['auditor' => true]);
+$viewerService = new TemporaryAdminAccessService(new AaSession('auditor'), new AaGroups(), $repo, new AaClock($now), new AaLogger(), $viewerPolicy);
+$state = $viewerService->state();
+aaAssertSame([['id' => 7]], $state['history'], 'state: History-Viewer sieht die Historie');
+aaAssertSame(false, $state['canManageGrants'], 'state: History-Viewer ohne Manager-Recht erhält canManageGrants=false');
+aaAssertSame(false, $viewerService->canManageGrants(), 'canManageGrants: History-Viewer ist kein Manager');
+aaAssertSame(true, $viewerService->canViewGrantHistory(), 'canViewGrantHistory: Viewer');
+aaExpectException(static fn() => $viewerService->activate('admin1', 60), TemporaryAdminAccessDeniedException::class, 'activate bleibt History-Viewer verweigert');
+$managerOnly = new TemporaryAdminAccessService(new AaSession('dpo'), new AaGroups(['admin1']), $repo, new AaClock($now), new AaLogger(), $viewerPolicy);
+aaAssertSame(true, $managerOnly->canManageGrants(), 'canManageGrants: Manager');
+aaAssertSame(false, $managerOnly->canViewGrantHistory(), 'canViewGrantHistory: Manager ohne Viewer-Recht sieht keine Historie');
+$state = $managerOnly->state();
+aaAssertSame(true, $state['canManageGrants'], 'state: Manager-Flag gesetzt');
+aaAssertSame(false, array_key_exists('history', $state), 'state: ohne History-Recht wird keine Historie ausgeliefert');
+[$nobodyService] = $makeService('nobody', [], [], new AaRepository());
+aaExpectException(static fn() => $nobodyService->state(), TemporaryAdminAccessDeniedException::class, 'state: weder manage noch history -> Denied');
 
 // canManageGrants spiegelt die Policy; Policy-Fehler -> false + Log.
 [$service, , $logger] = $makeService('dpo', [], ['dpo' => true], new AaRepository());
@@ -336,6 +367,8 @@ $groupPolicy = new GroupTemporaryAdminAccessManagerPolicy(new AaGroups([], ['Dat
 aaAssertTrue($groupPolicy->canManageGrants('dpo1'), 'GroupPolicy: Mitglied');
 aaAssertSame(false, $groupPolicy->canManageGrants('other'), 'GroupPolicy: Nicht-Mitglied');
 aaAssertSame(false, $groupPolicy->canManageGrants(''), 'GroupPolicy: leerer UID');
+aaAssertTrue($groupPolicy->canViewGrantHistory('dpo1'), 'GroupPolicy: Historie sichtbar für Mitglied');
+aaAssertSame(false, $groupPolicy->canViewGrantHistory('other'), 'GroupPolicy: Historie gesperrt für Nicht-Mitglied');
 
 // ---------- Repository (Fake-QueryBuilder) ----------
 
